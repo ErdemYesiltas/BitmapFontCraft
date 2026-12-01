@@ -1,11 +1,16 @@
-# FontCraft
+# BitmapFontCraft
 
-FontCraft is a general-purpose webfont viewer and bitmap font generator. It does not depend on any game engine or rendering library. It runs as a Craft editor inside StudioCraft, the same way Spine Studio does, and it can also run as a standalone macOS app. The design is in [DESIGN.md](DESIGN.md).
+BitmapFontCraft turns a font into a bitmap font. Pick an installed font or add a font file, style it, and export a BMFont package. The app does not depend on any game engine or rendering library. It runs as a Craft editor inside StudioCraft, the same way Spine Studio does, and it can also run as a standalone macOS app. The design is in [DESIGN.md](DESIGN.md).
 
-- **Preview**: a size waterfall, a metric lines overlay, font info and the license's embedding permission.
-- **Glyphs**: every character in the font, searchable by character, `U+` code or glyph name.
-- **Bitmap Font**: character set presets and Unicode ranges, fill, stroke, shadow, kerning taken from the font, and a MaxRects atlas. It exports a ZIP with a BMFont text `.fnt` and its PNG pages. The preview re-reads the `.fnt` it would export and draws from that.
-- `.fontcraft` documents embed the font bytes along with the settings, so a document reopens the same way on any machine.
+- **Fonts**: TTF, OTF, WOFF, WOFF2 and TTC files, added with Open or by drag and drop. Installed fonts come from StudioCraft's font bridge, or from the Local Font Access API in Chromium.
+- **Style**:
+  - character set presets, Unicode ranges and extra characters
+  - size, line spacing and supersampling
+  - fill, stroke and shadow
+  - kerning taken from the font
+  - MaxRects atlas settings
+- **Export**: a ZIP with a BMFont text `.fnt` and its PNG pages. The live preview writes that `.fnt`, reads it back and draws from it.
+- **`.bfcraft` documents**: these embed the source font file together with its settings.
 
 ## Develop
 
@@ -13,14 +18,15 @@ FontCraft is a general-purpose webfont viewer and bitmap font generator. It does
 npm install
 npm run dev        # http://127.0.0.1:5177/, rebuilds on change
 npm run typecheck
-npm run build      # dist/ with index.html, fontcraft.js, fontcraft.css, licenses/
+npm run build      # dist/ with index.html, bitmapfontcraft.js, bitmapfontcraft.css, licenses/
 ```
 
-`node build.mjs <dir>` builds into another folder. StudioCraft's packaging script uses this to write `CraftApps/fontcraft-web-<version>/`. The license file of every bundled package is copied to `licenses/`.
+`node build.mjs <dir>` builds into another folder. StudioCraft's packaging script uses this to write `CraftApps/bitmapfontcraft-web-<version>/`.
 
 ## StudioCraft
 
-- StudioCraft delivers a project file as a synthetic `drop` event and waits until the page has a native `drop` listener on `window`. `App.tsx` registers that listener.
-- Saving goes through a download. StudioCraft turns it into a save panel that opens in the project folder.
-- `./package-macos.sh` builds `dist/FontCraft.app` from the sibling `studiocraft-launcher` checkout. Set `STUDIOCRAFT_PATH` if that checkout is somewhere else.
-- The launcher still needs the changes listed in DESIGN.md §2.2: the `craft-apps.json` entry, the port and the generalised executable-name check. Until they land, neither the tab nor the standalone app can find these files.
+- StudioCraft delivers a project file as a synthetic `drop` event. It waits until the page has a native `drop` listener on `window`, which `App.tsx` registers.
+- Saving goes through a download, which StudioCraft turns into a save panel in the project folder.
+- Installed fonts need the launcher to serve `__system-fonts/index.json` and `__system-fonts/<id>`; see DESIGN.md §2.3.
+- `./package-macos.sh` builds `dist/BitmapFontCraft.app` from the sibling `studiocraft-launcher` checkout. Set `STUDIOCRAFT_PATH` if that checkout lives somewhere else.
+- The launcher still needs the registration listed in DESIGN.md §2.2.

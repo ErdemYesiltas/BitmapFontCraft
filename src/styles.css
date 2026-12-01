@@ -83,9 +83,7 @@ textarea { resize: vertical; width: 100%; }
   padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel);
 }
 .brand { margin-right: 8px; }
-.tabs { display: flex; gap: 2px; margin: 0 auto; }
-.tab { border-color: transparent; background: transparent; }
-.tab.active { background: var(--hover); border-color: var(--line); }
+.spacer { flex: 1; }
 
 .message {
   grid-area: message; display: flex; justify-content: space-between; align-items: center;
@@ -95,9 +93,13 @@ textarea { resize: vertical; width: 100%; }
 .message button { border: 0; background: transparent; }
 
 .fonts, .inspector { background: var(--panel); overflow: auto; }
-.fonts { grid-area: fonts; border-right: 1px solid var(--line); padding: 12px 8px; }
+.fonts { grid-area: fonts; border-right: 1px solid var(--line); padding: 10px 8px; }
 .inspector { grid-area: inspector; border-left: 1px solid var(--line); }
-.fonts h3 { padding: 0 6px 8px; font-size: 12px; text-transform: uppercase; color: var(--muted); }
+.fonts h3 { padding: 12px 6px 6px; font-size: 12px; text-transform: uppercase; color: var(--muted); }
+.search { display: flex; align-items: center; gap: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--muted); }
+.search input { flex: 1; border: 0; padding: 5px 0; background: transparent; outline: none; }
+.hint { margin: 0 6px 6px; color: var(--muted); font-size: 12px; }
+.wide { width: 100%; justify-content: center; }
 .fonts ul { list-style: none; margin: 0; padding: 0; }
 .fonts li { display: flex; align-items: center; border-radius: 6px; }
 .fonts li.selected { background: var(--hover); }
@@ -106,7 +108,6 @@ textarea { resize: vertical; width: 100%; }
 .font-name { flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 0; border: 0; background: transparent; text-align: left; }
 .font-name span, .font-name small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .font-name small { color: var(--muted); }
-.drop-hint { margin: 12px 6px; color: var(--muted); font-size: 12px; }
 
 .main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .main > * { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -123,31 +124,13 @@ textarea { resize: vertical; width: 100%; }
 .warn-text { color: var(--warn); }
 .mono, code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 
-.metrics { width: 100%; display: block; margin-bottom: 12px; }
-.waterfall-row { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--line); }
-.waterfall-row div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-.glyph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
-.glyph { flex-direction: column; gap: 2px; height: 72px; justify-content: center; }
-.glyph span { font-size: 28px; line-height: 1.1; }
-.glyph small { font-family: system-ui, sans-serif; font-size: 10px; color: var(--muted); }
-.glyph.selected { border-color: var(--accent); }
-.glyph-large { font-size: 120px; line-height: 1.2; text-align: center; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 10px; }
-.more { margin: 12px auto; }
-
 .section { padding: 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .section h3 { font-size: 12px; text-transform: uppercase; color: var(--muted); }
 .field { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; align-items: center; }
 .field span { color: var(--muted); }
 .check { display: flex; gap: 6px; align-items: center; }
 .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 0; }
-.facts dt { color: var(--muted); }
-.facts dd { margin: 0; overflow-wrap: anywhere; }
-.badge { margin: 0; padding: 4px 8px; border-radius: 6px; background: var(--hover); }
-.badge.warn { color: var(--warn); }
-.tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; }
-.tags code { padding: 1px 5px; border-radius: 4px; background: var(--hover); }
+.selected-font { margin: 0; overflow-wrap: anywhere; }
 
 .stage { display: inline-block; max-width: 100%; overflow: auto; border-radius: 8px; border: 1px solid var(--line); margin-bottom: 12px; }
 .stage.dark { background: #202124; }

@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"
 PROJECT="$PWD"
 if [ "$(uname -s)" != Darwin ]; then
-    echo "FontCraft’ın macOS paketi bir Mac üzerinde oluşturulur." >&2
+    echo "BitmapFontCraft’ın macOS paketi bir Mac üzerinde oluşturulur." >&2
     exit 1
 fi
 
@@ -23,17 +23,17 @@ STAGING="$(mktemp -d "$DIST/.package.XXXXXXXX")"
 trap 'rm -rf "$STAGING"' EXIT
 
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)"
-BUNDLE="$STAGING/FontCraft.app"
+BUNDLE="$STAGING/BitmapFontCraft.app"
 mkdir -p "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources/CraftApps"
-node "$PROJECT/build.mjs" "$BUNDLE/Contents/Resources/CraftApps/fontcraft-web-$VERSION"
+node "$PROJECT/build.mjs" "$BUNDLE/Contents/Resources/CraftApps/bitmapfontcraft-web-$VERSION"
 cargo build --manifest-path "$HOST/Cargo.toml" --target-dir "$HOST/target" --locked --release
-cp "$HOST/target/release/studiocraft" "$BUNDLE/Contents/MacOS/fontcraft"
+cp "$HOST/target/release/studiocraft" "$BUNDLE/Contents/MacOS/bitmapfontcraft"
 cp Info.plist "$BUNDLE/Contents/Info.plist"
 codesign --force --sign - "$BUNDLE"
 codesign --verify --strict "$BUNDLE"
 
-if [ -d "$DIST/FontCraft.app" ]; then
-    mv "$DIST/FontCraft.app" "$STAGING/previous.app"
+if [ -d "$DIST/BitmapFontCraft.app" ]; then
+    mv "$DIST/BitmapFontCraft.app" "$STAGING/previous.app"
 fi
-mv "$BUNDLE" "$DIST/FontCraft.app"
-echo "$DIST/FontCraft.app"
+mv "$BUNDLE" "$DIST/BitmapFontCraft.app"
+echo "$DIST/BitmapFontCraft.app"

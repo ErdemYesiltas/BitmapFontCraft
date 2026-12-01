@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "fontcraft",
+      "name": "bitmapfontcraft",
       "runtimeExecutable": "node",
       "runtimeArgs": ["build.mjs", "--serve"],
       "port": 5177

@@ -18,7 +18,7 @@ const options = {
   target: 'safari17',
   jsx: 'automatic',
   define: { 'process.env.NODE_ENV': serve ? '"development"' : '"production"' },
-  outfile: resolve(output, 'fontcraft.js'),
+  outfile: resolve(output, 'bitmapfontcraft.js'),
   legalComments: 'eof',
   metafile: true,
 };
@@ -26,7 +26,7 @@ const options = {
 await mkdir(output, { recursive: true });
 await writeFile(resolve(output, 'index.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FontCraft</title><link rel="stylesheet" href="fontcraft.css"><script defer src="fontcraft.js"></script>
+<title>BitmapFontCraft</title><link rel="stylesheet" href="bitmapfontcraft.css"><script defer src="bitmapfontcraft.js"></script>
 </head><body><div id="root"></div></body></html>
 `);
 
@@ -34,7 +34,7 @@ if (serve) {
   const context = await esbuild.context(options);
   await context.watch();
   const { port } = await context.serve({ servedir: output, host: '127.0.0.1', port: Number(process.env.PORT ?? 5177) });
-  console.log(`FontCraft dev server: http://127.0.0.1:${port}/`);
+  console.log(`BitmapFontCraft dev server: http://127.0.0.1:${port}/`);
 } else {
   const { metafile } = await esbuild.build(options);
   await copyLicenses(metafile);

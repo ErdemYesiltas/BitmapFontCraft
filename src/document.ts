@@ -8,21 +8,18 @@ import { loadFonts, type LoadedFont } from './fonts/load';
 /** The launcher hands files of at most 32 MB to a tab; leave room for base64 and settings. */
 export const documentWarnBytes = 24 * 1024 * 1024;
 
+/** One bitmap font project: the source font file (embedded, a tab never sees file paths) and its settings. */
 const documentSchema = z.strictObject({
   formatVersion: z.literal(1),
-  /** Each font file once; collection faces point into it, so a TTC is not stored per face. */
-  files: z.array(z.strictObject({ name: z.string(), sha256: z.string(), data: z.string() })),
-  fonts: z.array(z.strictObject({ file: z.number().int().min(0), face: z.number().int().min(0) })),
-  selected: z.number().int().min(0),
-  bitmap: bitmapSchema,
-  preview: z.strictObject({ text: z.string(), bitmapText: z.string() }),
+  font: z.strictObject({ name: z.string(), face: z.number().int().min(0), sha256: z.string(), data: z.string() }),
+  settings: bitmapSchema,
+  previewText: z.string(),
 });
 
 export interface DocumentState {
-  fonts: LoadedFont[];
-  selected: number;
-  bitmap: BitmapSettings;
-  preview: { text: string; bitmapText: string };
+  font: LoadedFont;
+  settings: BitmapSettings;
+  previewText: string;
 }
 
 function toBase64(bytes: Uint8Array) {
@@ -40,33 +37,26 @@ async function sha256(bytes: Uint8Array<ArrayBuffer>) {
   return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export const isDocumentFile = (name: string) => /\.fontcraft$/i.test(name);
+export const isDocumentFile = (name: string) => /\.bfcraft$/i.test(name);
 
 export async function openDocument(file: File): Promise<DocumentState> {
   const parsed = documentSchema.parse(JSON.parse(await file.text()));
-  const files = await Promise.all(parsed.files.map(async entry => {
-    const bytes = fromBase64(entry.data);
-    if (await sha256(bytes) !== entry.sha256) throw new Error(entry.name);
-    return { name: entry.name, bytes };
-  }));
-  const fonts = await Promise.all(parsed.fonts.map(async ({ file, face }) => {
-    const source = files[file];
-    if (!source) throw new Error(`file ${file}`);
-    return (await loadFonts(source.name, source.bytes, face))[0];
-  }));
-  return { fonts, selected: Math.min(parsed.selected, Math.max(fonts.length - 1, 0)), bitmap: parsed.bitmap, preview: parsed.preview };
+  const bytes = fromBase64(parsed.font.data);
+  if (await sha256(bytes) !== parsed.font.sha256) throw new Error(parsed.font.name);
+  const [font] = loadFonts(parsed.font.name, bytes, { face: parsed.font.face });
+  return { font, settings: parsed.settings, previewText: parsed.previewText };
 }
 
 /** Saves the document and returns its size in bytes so the caller can warn about the launcher limit. */
 export async function saveDocument(state: DocumentState) {
-  // Faces loaded from one file share its byte array.
-  const sources = [...new Set(state.fonts.map(font => font.bytes))];
-  const files = await Promise.all(sources.map(async bytes => ({
-    name: state.fonts.find(font => font.bytes === bytes)!.fileName, sha256: await sha256(bytes), data: toBase64(bytes),
-  })));
-  const fonts = state.fonts.map(font => ({ file: sources.indexOf(font.bytes), face: font.face }));
-  const contents = JSON.stringify({ formatVersion: 1, files, fonts, selected: state.selected, bitmap: state.bitmap, preview: state.preview });
-  download(`${state.bitmap.name}.fontcraft`, new Blob([contents], { type: 'application/json' }));
+  const { font } = state;
+  const contents = JSON.stringify({
+    formatVersion: 1,
+    font: { name: font.fileName, face: font.face, sha256: await sha256(font.bytes), data: toBase64(font.bytes) },
+    settings: state.settings,
+    previewText: state.previewText,
+  });
+  download(`${state.settings.name}.bfcraft`, new Blob([contents], { type: 'application/json' }));
   return contents.length;
 }
 

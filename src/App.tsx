@@ -1,16 +1,13 @@
-import { FileUp, Grid3x3, Image, Moon, Save, Sun, SunMoon, Type, X } from 'lucide-react';
+import { FileUp, Moon, Save, Search, Sun, SunMoon, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BitmapInspector } from './bitmap/BitmapInspector';
 import { BitmapView, useGenerated } from './bitmap/BitmapView';
 import { defaultSettings, type BitmapSettings } from './bitmap/settings';
 import { documentWarnBytes, exportZip, isDocumentFile, openDocument, saveDocument } from './document';
-import { displayName, fontFilePattern, loadFonts, unloadFont, type LoadedFont } from './fonts/load';
-import { GlyphDetail, GlyphGrid } from './glyphs/GlyphGrid';
+import { displayName, fontFilePattern, loadFonts, type LoadedFont } from './fonts/load';
+import { detectInstalledSource, listInstalledFonts, type InstalledFont, type InstalledSource } from './fonts/system';
 import { I18n, initialLocale, translator, type Locale } from './i18n';
-import { FontInfo } from './preview/FontInfo';
-import { PreviewView } from './preview/PreviewView';
 
-type Mode = 'preview' | 'glyphs' | 'bitmap';
 type Theme = 'system' | 'light' | 'dark';
 type Message = { kind: 'error' | 'info'; text: string };
 
@@ -25,34 +22,42 @@ const stored = <T extends string>(key: string, allowed: readonly T[], fallback: 
 const store = (key: string, value: string) => {
   try { localStorage.setItem(key, value); } catch { /* storage may be unavailable */ }
 };
+const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function App() {
-  const [locale, setLocale] = useState<Locale>(() => stored('fontcraft.locale', ['en', 'tr'], initialLocale()));
-  const [theme, setTheme] = useState<Theme>(() => stored('fontcraft.theme', ['system', 'light', 'dark'], 'system'));
+  const [locale, setLocale] = useState<Locale>(() => stored('bitmapfontcraft.locale', ['en', 'tr'], initialLocale()));
+  const [theme, setTheme] = useState<Theme>(() => stored('bitmapfontcraft.theme', ['system', 'light', 'dark'], 'system'));
   const t = useMemo(() => translator(locale), [locale]);
-  const [fonts, setFonts] = useState<LoadedFont[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [mode, setMode] = useState<Mode>('preview');
-  const [glyph, setGlyph] = useState<number | null>(null);
-  const [bitmap, setBitmap] = useState<BitmapSettings>(defaultSettings);
-  const [previewText, setPreviewText] = useState(() => t('samplePangramEn'));
-  const [bitmapText, setBitmapText] = useState('Hello World 0123456789');
+  const [added, setAdded] = useState<LoadedFont[]>([]);
+  const [installedSource, setInstalledSource] = useState<InstalledSource | null>(null);
+  const [installed, setInstalled] = useState<InstalledFont[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [font, setFont] = useState<LoadedFont | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [settings, setSettings] = useState<BitmapSettings>(defaultSettings);
+  const [previewText, setPreviewText] = useState('Hello World 0123456789');
   const [message, setMessage] = useState<Message | null>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const installedCache = useRef(new Map<string, LoadedFont>());
 
-  const font = fonts.find(item => item.id === selectedId) ?? fonts[0] ?? null;
-  const generated = useGenerated(font, bitmap, mode === 'bitmap');
+  const generated = useGenerated(font, settings);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    store('fontcraft.theme', theme);
+    store('bitmapfontcraft.theme', theme);
   }, [theme]);
   useEffect(() => {
     document.documentElement.lang = locale;
-    store('fontcraft.locale', locale);
+    store('bitmapfontcraft.locale', locale);
   }, [locale]);
+  useEffect(() => { void detectInstalledSource().then(setInstalledSource); }, []);
+
+  function select(next: LoadedFont, key: string) {
+    setFont(next);
+    setSelectedKey(key);
+  }
 
   async function openFiles(files: File[]) {
     if (busy || !files.length) return;
@@ -61,35 +66,58 @@ export function App() {
     try {
       const documentFile = files.find(file => isDocumentFile(file.name));
       if (documentFile) {
-        if (fonts.length && !window.confirm(t('confirmReplace'))) return;
         const state = await openDocument(documentFile);
-        fonts.forEach(unloadFont);
-        setFonts(state.fonts);
-        setSelectedId(state.fonts[state.selected]?.id ?? null);
-        setBitmap(state.bitmap);
-        setPreviewText(state.preview.text);
-        setBitmapText(state.preview.bitmapText);
-        setMode('bitmap');
+        setAdded(current => [...current, state.font]);
+        select(state.font, `added:${state.font.id}`);
+        setSettings(state.settings);
+        setPreviewText(state.previewText);
         return;
       }
-      const fontFiles = files.filter(file => fontFilePattern.test(file.name));
-      const failed = files.filter(file => !fontFilePattern.test(file.name)).map(file => file.name);
       const loaded: LoadedFont[] = [];
-      for (const file of fontFiles) {
+      const failed = files.filter(file => !fontFilePattern.test(file.name)).map(file => file.name);
+      for (const file of files.filter(item => fontFilePattern.test(item.name))) {
         try {
-          loaded.push(...await loadFonts(file.name, new Uint8Array(await file.arrayBuffer())));
+          loaded.push(...loadFonts(file.name, new Uint8Array(await file.arrayBuffer())));
         } catch {
           failed.push(file.name);
         }
       }
       if (loaded.length) {
-        setFonts(current => [...current, ...loaded]);
-        setSelectedId(loaded[0].id);
-        setGlyph(null);
+        setAdded(current => [...current, ...loaded]);
+        select(loaded[0], `added:${loaded[0].id}`);
       }
       if (failed.length) setMessage({ kind: 'error', text: t('errorOpen', { files: failed.join(', ') }) });
     } catch (error) {
-      setMessage({ kind: 'error', text: t('errorDocument', { reason: error instanceof Error ? error.message : String(error) }) });
+      setMessage({ kind: 'error', text: t('errorDocument', { reason: reason(error) }) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pickInstalled(entry: InstalledFont) {
+    const cached = installedCache.current.get(entry.key);
+    if (cached) return select(cached, entry.key);
+    setBusy(true);
+    setMessage(null);
+    try {
+      const loaded = await entry.load();
+      installedCache.current.set(entry.key, loaded);
+      select(loaded, entry.key);
+    } catch (error) {
+      setMessage({ kind: 'error', text: t('errorInstalledLoad', { name: entry.postscriptName, reason: reason(error) }) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function showInstalled() {
+    if (!installedSource) return;
+    setBusy(true);
+    try {
+      const fonts = await listInstalledFonts(installedSource);
+      setInstalled(fonts.sort((a, b) => `${a.family} ${a.style}`.localeCompare(`${b.family} ${b.style}`)));
+    } catch (error) {
+      setMessage({ kind: 'error', text: t('errorInstalledList', { reason: reason(error) }) });
     } finally {
       setBusy(false);
     }
@@ -122,50 +150,46 @@ export function App() {
     };
   }, []);
 
-  function removeFont(target: LoadedFont) {
-    unloadFont(target);
-    setFonts(current => current.filter(item => item !== target));
-    if (target.id === font?.id) setGlyph(null);
+  function removeAdded(target: LoadedFont) {
+    setAdded(current => current.filter(item => item !== target));
+    if (target === font) {
+      setFont(null);
+      setSelectedKey(null);
+    }
   }
 
   async function save() {
     if (!font) return;
-    const size = await saveDocument({
-      fonts, selected: fonts.indexOf(font), bitmap, preview: { text: previewText, bitmapText },
-    });
+    const size = await saveDocument({ font, settings, previewText });
     setMessage(size > documentWarnBytes ? { kind: 'info', text: t('warnLargeDocument') } : null);
   }
 
   async function exportFont() {
     if (!generated.result) return;
     try {
-      await exportZip(bitmap.name, generated.result);
+      await exportZip(settings.name, generated.result);
     } catch (error) {
-      setMessage({ kind: 'error', text: t('errorExport', { reason: error instanceof Error ? error.message : String(error) }) });
+      setMessage({ kind: 'error', text: t('errorExport', { reason: reason(error) }) });
     }
   }
 
+  const needle = query.trim().toLowerCase();
+  const matchesQuery = (text: string) => !needle || text.toLowerCase().includes(needle);
+  const addedVisible = added.filter(item => matchesQuery(`${displayName(item)} ${item.fileName}`));
+  const installedVisible = installed?.filter(item => matchesQuery(`${item.family} ${item.style} ${item.postscriptName}`));
   const ThemeIcon = theme === 'light' ? Sun : theme === 'dark' ? Moon : SunMoon;
-  const tabs: { id: Mode; label: string; icon: typeof Type }[] = [
-    { id: 'preview', label: t('modePreview'), icon: Type },
-    { id: 'glyphs', label: t('modeGlyphs'), icon: Grid3x3 },
-    { id: 'bitmap', label: t('modeBitmap'), icon: Image },
-  ];
 
   return <I18n.Provider value={t}>
-    <div className={dragging ? 'app dragging' : 'app'}>
+    <div className={dragging ? 'app dragging' : 'app'} aria-busy={busy}>
       <header className="header">
-        <strong className="brand">FontCraft</strong>
+        <strong className="brand">BitmapFontCraft</strong>
         <button type="button" onClick={() => input.current?.click()} disabled={busy}><FileUp size={16} />{t('open')}</button>
         <button type="button" onClick={() => void save()} disabled={!font}><Save size={16} />{t('save')}</button>
-        <nav className="tabs">
-          {tabs.map(tab => <button key={tab.id} type="button" className={mode === tab.id ? 'tab active' : 'tab'}
-            onClick={() => setMode(tab.id)}><tab.icon size={16} />{tab.label}</button>)}
-        </nav>
+        <span className="spacer" />
         <button type="button" className="icon" title={t('theme')}
           onClick={() => setTheme(theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system')}><ThemeIcon size={16} /></button>
         <button type="button" className="icon" onClick={() => setLocale(locale === 'tr' ? 'en' : 'tr')}>{locale.toUpperCase()}</button>
-        <input ref={input} type="file" multiple hidden accept=".ttf,.otf,.woff,.woff2,.ttc,.otc,.fontcraft"
+        <input ref={input} type="file" multiple hidden accept=".ttf,.otf,.woff,.woff2,.ttc,.otc,.bfcraft"
           onChange={event => {
             const files = Array.from(event.currentTarget.files ?? []);
             event.currentTarget.value = '';
@@ -177,33 +201,44 @@ export function App() {
         <button type="button" className="icon" onClick={() => setMessage(null)}><X size={14} /></button>
       </div>}
       <aside className="fonts">
-        <h3>{t('fonts')}</h3>
+        <label className="search"><Search size={14} />
+          <input value={query} placeholder={t('searchFonts')} onChange={event => setQuery(event.currentTarget.value)} />
+        </label>
+        <h3>{t('addedFonts')}</h3>
+        {added.length === 0 && <p className="hint">{t('dropHint')}</p>}
         <ul>
-          {fonts.map(item => <li key={item.id} className={item.id === font?.id ? 'selected' : ''}>
-            <button type="button" className="font-name" onClick={() => { setSelectedId(item.id); setGlyph(null); }}>
+          {addedVisible.map(item => <li key={item.id} className={selectedKey === `added:${item.id}` ? 'selected' : ''}>
+            <button type="button" className="font-name" onClick={() => select(item, `added:${item.id}`)}>
               <span>{displayName(item)}</span>
               <small>{item.fileName}</small>
             </button>
-            <button type="button" className="icon" title={t('remove')} onClick={() => removeFont(item)}><X size={14} /></button>
+            <button type="button" className="icon" title={t('remove')} onClick={() => removeAdded(item)}><X size={14} /></button>
           </li>)}
         </ul>
-        <p className="drop-hint">{t('dropHint')}</p>
+        <h3>{t('installedFonts')}</h3>
+        {!installedSource && <p className="hint">{t('installedUnavailable')}</p>}
+        {installedSource && !installed &&
+          <button type="button" className="wide" disabled={busy} onClick={() => void showInstalled()}>{t('installedShow')}</button>}
+        {installed?.length === 0 && <p className="hint">{t('installedEmpty')}</p>}
+        {installedVisible && <ul>
+          {installedVisible.map(item => <li key={item.key} className={selectedKey === item.key ? 'selected' : ''}>
+            <button type="button" className="font-name" disabled={busy} onClick={() => void pickInstalled(item)}>
+              <span>{item.family}</span>
+              <small>{item.style}</small>
+            </button>
+          </li>)}
+        </ul>}
       </aside>
       <main className="main">
-        {!font ? <div className="empty">
+        {font ? <BitmapView state={generated} text={previewText} onText={setPreviewText} /> : <div className="empty">
           <h2>{t('emptyTitle')}</h2>
           <p className="muted">{t('emptyBody')}</p>
           <button type="button" className="primary" onClick={() => input.current?.click()}><FileUp size={16} />{t('open')}</button>
-        </div> : mode === 'preview' ? <PreviewView font={font} text={previewText} onText={setPreviewText} />
-          : mode === 'glyphs' ? <GlyphGrid font={font} selected={glyph} onSelect={setGlyph} />
-          : <BitmapView state={generated} text={bitmapText} onText={setBitmapText} />}
+        </div>}
       </main>
       <aside className="inspector">
-        {font && (mode === 'preview' ? <FontInfo font={font} />
-          : mode === 'glyphs' ? <GlyphDetail font={font} codePoint={glyph}
-              onAddToBitmap={char => setBitmap(current => current.charset.extra.includes(char) ? current
-                : { ...current, charset: { ...current.charset, extra: current.charset.extra + char } })} />
-          : <BitmapInspector settings={bitmap} onChange={setBitmap} state={generated} onExport={() => void exportFont()} />)}
+        {font && <BitmapInspector font={font} settings={settings} onChange={setSettings} state={generated}
+          onExport={() => void exportFont()} />}
       </aside>
     </div>
   </I18n.Provider>;

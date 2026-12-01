@@ -1,3 +1,5 @@
+import { embedding } from '../fonts/embedding';
+import { displayName, type LoadedFont } from '../fonts/load';
 import { useT } from '../i18n';
 import { CheckField, ColorField, Field, NumberField, Section, SelectField } from '../ui/fields';
 import type { GenerateState } from './BitmapView';
@@ -16,8 +18,8 @@ const presetKeys = {
   greek: 'presetGreek',
 } as const;
 
-export function BitmapInspector({ settings, onChange, state, onExport }: {
-  settings: BitmapSettings; onChange(settings: BitmapSettings): void; state: GenerateState; onExport(): void;
+export function BitmapInspector({ font, settings, onChange, state, onExport }: {
+  font: LoadedFont; settings: BitmapSettings; onChange(settings: BitmapSettings): void; state: GenerateState; onExport(): void;
 }) {
   const t = useT();
   const set = <K extends keyof BitmapSettings>(key: K, value: Partial<BitmapSettings[K]> | BitmapSettings[K]) =>
@@ -26,9 +28,14 @@ export function BitmapInspector({ settings, onChange, state, onExport }: {
     set('charset', { presets: on ? [...settings.charset.presets, id] : settings.charset.presets.filter(value => value !== id) });
   const { result } = state;
   const rangesValid = parseRanges(settings.charset.ranges) !== null;
+  const license = embedding(font.font);
 
   return <>
     <Section title={t('sectionExport')}>
+      <p className="selected-font"><strong>{displayName(font)}</strong> <span className="muted">{font.fileName}</span></p>
+      {(license === 'restricted' || license === 'preview') && <p className="small warn-text">
+        {t(license === 'restricted' ? 'licenseRestricted' : 'licensePreview')}
+      </p>}
       <Field label={t('fieldName')}>
         <input value={settings.name}
           onChange={event => set('name', event.currentTarget.value.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '') || 'font')} />

@@ -11,10 +11,10 @@ import type { LoadedFont } from '../fonts/load';
 export type GenerateState = { result: Generated | null; error: string | null };
 
 /** Regenerates 150 ms after the last change; keeps the previous result on screen meanwhile. */
-export function useGenerated(font: LoadedFont | null, settings: BitmapSettings, active: boolean): GenerateState {
+export function useGenerated(font: LoadedFont | null, settings: BitmapSettings): GenerateState {
   const [state, setState] = useState<GenerateState>({ result: null, error: null });
   useEffect(() => {
-    if (!font || !active) return;
+    if (!font) return;
     const timer = setTimeout(() => {
       try {
         setState({ result: generate(font.font, settings), error: null });
@@ -23,7 +23,7 @@ export function useGenerated(font: LoadedFont | null, settings: BitmapSettings, 
       }
     }, 150);
     return () => clearTimeout(timer);
-  }, [font, settings, active]);
+  }, [font, settings]);
   return state;
 }
 
