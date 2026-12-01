@@ -33,3 +33,21 @@ export function loadFonts(fileName: string, bytes: Uint8Array<ArrayBuffer>,
 
 export const displayName = (font: LoadedFont) =>
   [font.font.familyName, font.font.subfamilyName].filter(Boolean).join(' ') || font.fileName;
+
+const previews = new Map<string, string>();
+
+/**
+ * A CSS family that draws this font in lists, registered with `document.fonts` on first use.
+ * Browsers only load the first face of a collection, so later faces fall back to their family name.
+ */
+export function previewFamily(font: LoadedFont): string {
+  const known = previews.get(font.id);
+  if (known) return known;
+  const name = `bitmapfontcraft-${font.id}`;
+  const family = font.face === 0 ? `"${name}", "${font.font.familyName}", system-ui` : `"${font.font.familyName}", system-ui`;
+  previews.set(font.id, family);
+  if (font.face === 0) {
+    new FontFace(name, font.bytes).load().then(face => document.fonts.add(face), () => undefined);
+  }
+  return family;
+}

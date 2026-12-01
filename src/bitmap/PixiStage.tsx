@@ -1,15 +1,19 @@
 import {
-  Application, BitmapFont, BitmapText, Cache, CanvasSource, Container, Graphics, Sprite, Text, Texture, bitmapFontTextParser,
+  Application, BitmapFont, BitmapText, Cache, CanvasSource, Container, Graphics, Sprite, Text, Texture,
+  bitmapFontTextParser, bitmapFontXMLStringParser,
 } from 'pixi.js';
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { bmfontText } from './exporters/bmfontText';
+import { exporters } from './exporters';
 import type { Generated } from './generate';
 import type { BitmapChar } from './model';
 
 export interface StageControls {
   fit(): void;
   actualSize(): void;
+  zoomBy(factor: number): void;
 }
+
+export type StageTool = 'move' | 'hand' | 'zoom';
 
 interface Resources {
   key: string;
@@ -26,9 +30,22 @@ const gap = 40;
  * BMFont parser and BitmapText from the `.fnt` that would be exported, so what you see is the file.
  * Wheel zooms around the pointer, drag pans, hovering an atlas glyph reports it.
  */
-export function PixiStage({ result, text, controls, onHover }: {
-  result: Generated | null; text: string; controls: Ref<StageControls>; onHover(char: BitmapChar | null): void;
+export function PixiStage({ result, text, format, tool, controls, onHover, onZoom, onMove, onPick }: {
+  result: Generated | null; text: string; format: 'xml' | 'text'; tool: StageTool; controls: Ref<StageControls>;
+  onHover(char: BitmapChar | null): void; onZoom(zoom: number): void;
+  /** A click (no drag) on an atlas glyph with the Hand tool. */
+  onPick(char: BitmapChar): void;
+  /** Move tool drag, in output pixels since the drag began. */
+  onMove(phase: 'start' | 'move' | 'end', dx: number, dy: number): void;
 }) {
+  const zoomListener = useRef(onZoom);
+  zoomListener.current = onZoom;
+  const moveListener = useRef(onMove);
+  moveListener.current = onMove;
+  const pickListener = useRef(onPick);
+  pickListener.current = onPick;
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
   const host = useRef<HTMLDivElement>(null);
   const [app, setApp] = useState<Application | null>(null);
   const world = useRef(new Container());
@@ -46,6 +63,7 @@ export function PixiStage({ result, text, controls, onHover }: {
     // Crisp texels when magnified, smooth when shrunk.
     for (const texture of resources.current?.textures ?? []) texture.source.scaleMode = zoom >= 1 ? 'nearest' : 'linear';
     app.render();
+    zoomListener.current(zoom);
   }, [app]);
 
   const fit = useCallback(() => {
@@ -64,7 +82,16 @@ export function PixiStage({ result, text, controls, onHover }: {
       view.current = { zoom: 1, x: margin, y: margin };
       draw();
     },
-  }), [fit, draw]);
+    zoomBy(factor: number) {
+      if (!app) return;
+      const x = app.screen.width / 2;
+      const y = app.screen.height / 2;
+      const { zoom } = view.current;
+      const next = Math.min(32, Math.max(0.05, zoom * factor));
+      view.current = { zoom: next, x: x - ((x - view.current.x) / zoom) * next, y: y - ((y - view.current.y) / zoom) * next };
+      draw();
+    },
+  }), [app, fit, draw]);
 
   // One Application for the component's lifetime; rendering is on demand, no ticker.
   useEffect(() => {
@@ -107,7 +134,8 @@ export function PixiStage({ result, text, controls, onHover }: {
     if (!app || !result) return;
     const key = `bitmapfontcraft-${++fontCounter}`;
     const textures = result.pages.map(page => new Texture({ source: new CanvasSource({ resource: page }) }));
-    const data = bitmapFontTextParser.parse(bmfontText.write(result.data));
+    const source = exporters[format].write(result.data);
+    const data = format === 'xml' ? bitmapFontXMLStringParser.parse(source) : bitmapFontTextParser.parse(source);
     data.fontFamily = key;
     const font = new BitmapFont({ data, textures });
     Cache.set(`${key}-bitmap`, font);
@@ -117,7 +145,7 @@ export function PixiStage({ result, text, controls, onHover }: {
       font.destroy();
       if (resources.current?.key === key) resources.current = null;
     };
-  }, [app, result]);
+  }, [app, result, format]);
 
   // Layout: preview text on top, every atlas page below it with a label and a frame.
   useEffect(() => {
@@ -155,64 +183,90 @@ export function PixiStage({ result, text, controls, onHover }: {
     } else {
       draw();
     }
-  }, [app, result, text, fit, draw]);
+  }, [app, result, text, format, fit, draw]);
 
   useEffect(() => {
     if (!app || !result) return;
     const element = host.current!;
     let drag: { x: number; y: number } | null = null;
+    let moving: { x: number; y: number } | null = null;
+    let press: { x: number; y: number } | null = null;
 
     const point = (event: { clientX: number; clientY: number }) => {
       const box = element.getBoundingClientRect();
       return { x: event.clientX - box.left, y: event.clientY - box.top };
     };
+    /** The atlas glyph under a stage point, and where its page sits. */
+    const glyphAt = (at: { x: number; y: number }) => {
+      const { zoom, x, y } = view.current;
+      const wx = (at.x - x) / zoom;
+      const wy = (at.y - y) / zoom;
+      for (const { sprite, page } of pages.current) {
+        const lx = wx - sprite.x;
+        const ly = wy - sprite.y;
+        if (lx < 0 || ly < 0 || lx >= sprite.width || ly >= sprite.height) continue;
+        const char = result.data.chars.find(item => item.page === page && item.width &&
+          lx >= item.x && ly >= item.y && lx < item.x + item.width && ly < item.y + item.height);
+        if (char) return { char, origin: { x: sprite.x, y: sprite.y } };
+      }
+      return null;
+    };
+    const zoomAt = (x: number, y: number, factor: number) => {
+      const { zoom } = view.current;
+      const next = Math.min(32, Math.max(0.05, zoom * factor));
+      view.current = { zoom: next, x: x - ((x - view.current.x) / zoom) * next, y: y - ((y - view.current.y) / zoom) * next };
+      draw();
+    };
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       const { x, y } = point(event);
-      const { zoom } = view.current;
-      const next = Math.min(32, Math.max(0.05, zoom * Math.exp(-event.deltaY * 0.0015)));
-      view.current = {
-        zoom: next,
-        x: x - ((x - view.current.x) / zoom) * next,
-        y: y - ((y - view.current.y) / zoom) * next,
-      };
-      draw();
+      zoomAt(x, y, Math.exp(-event.deltaY * 0.0015));
     };
     const down = (event: PointerEvent) => {
-      drag = point(event);
+      const at = point(event);
+      if (toolRef.current === 'zoom') {
+        zoomAt(at.x, at.y, event.altKey ? 0.5 : 2);
+        return;
+      }
       element.setPointerCapture(event.pointerId);
+      if (toolRef.current === 'move') {
+        moving = at;
+        moveListener.current('start', 0, 0);
+      } else {
+        drag = at;
+        press = at;
+      }
     };
     const up = (event: PointerEvent) => {
+      if (moving) moveListener.current('end', 0, 0);
+      const at = point(event);
+      const picked = press && Math.hypot(at.x - press.x, at.y - press.y) < 3 ? glyphAt(at) : null;
+      if (picked) pickListener.current(picked.char);
+      press = null;
       drag = null;
+      moving = null;
       if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
     };
     const move = (event: PointerEvent) => {
       const at = point(event);
+      if (moving) {
+        const { zoom } = view.current;
+        moveListener.current('move', (at.x - moving.x) / zoom, (at.y - moving.y) / zoom);
+        return;
+      }
       if (drag) {
         view.current = { ...view.current, x: view.current.x + at.x - drag.x, y: view.current.y + at.y - drag.y };
         drag = at;
         draw();
         return;
       }
-      const { zoom, x, y } = view.current;
-      const wx = (at.x - x) / zoom;
-      const wy = (at.y - y) / zoom;
-      let found: BitmapChar | null = null;
-      let origin = { x: 0, y: 0 };
-      for (const { sprite, page } of pages.current) {
-        const lx = wx - sprite.x;
-        const ly = wy - sprite.y;
-        if (lx < 0 || ly < 0 || lx >= sprite.width || ly >= sprite.height) continue;
-        found = result.data.chars.find(char => char.page === page && char.width &&
-          lx >= char.x && ly >= char.y && lx < char.x + char.width && ly < char.y + char.height) ?? null;
-        origin = { x: sprite.x, y: sprite.y };
-      }
+      const found = glyphAt(at);
       hover.current.clear();
       if (found) {
-        hover.current.rect(origin.x + found.x, origin.y + found.y, found.width, found.height)
-          .stroke({ width: 1 / zoom, color: 0xff3b8b });
+        hover.current.rect(found.origin.x + found.char.x, found.origin.y + found.char.y, found.char.width, found.char.height)
+          .stroke({ width: 1 / view.current.zoom, color: 0xff3b8b });
       }
-      onHover(found);
+      onHover(found?.char ?? null);
       draw();
     };
     const leave = () => {
@@ -236,5 +290,5 @@ export function PixiStage({ result, text, controls, onHover }: {
     };
   }, [app, result, draw, onHover]);
 
-  return <div ref={host} className="stage-host" />;
+  return <div ref={host} className={`stage-host ${tool}`} />;
 }

@@ -2,7 +2,9 @@ import { autoDetectRenderer, CanvasSource, RenderTexture, Sprite, Texture, type 
 import { BevelFilter } from 'pixi-filters/bevel';
 import { DropShadowFilter } from 'pixi-filters/drop-shadow';
 import { GlowFilter } from 'pixi-filters/glow';
-import type { BitmapSettings } from './settings';
+import type { Effects } from './settings';
+
+export interface Margins { left: number; right: number; top: number; bottom: number }
 
 let shared: Promise<Renderer> | null = null;
 
@@ -12,8 +14,8 @@ const renderer = () => (shared ??= autoDetectRenderer({
 }));
 
 /** Order matters: bevel shapes the glyph, glow surrounds it, the shadow is cast by both. */
-function filters(settings: BitmapSettings): Filter[] {
-  const { bevel, glow, shadow } = settings;
+function filters(effects: Effects): Filter[] {
+  const { bevel, glow, shadow } = effects;
   const list: Filter[] = [];
   if (bevel.enabled) {
     list.push(new BevelFilter({
@@ -39,8 +41,8 @@ function filters(settings: BitmapSettings): Filter[] {
  * Pixels an effect can reach past the outline, per side. Glyph images reserve this much,
  * so one filter pass over a whole atlas page never bleeds one glyph into another.
  */
-export function effectMargins(settings: BitmapSettings) {
-  const { bevel, glow, shadow } = settings;
+export function effectMargins(effects: Effects): Margins {
+  const { bevel, glow, shadow } = effects;
   const around = (glow.enabled ? glow.distance : 0) + (bevel.enabled ? 1 : 0);
   const cast = (offset: number) => (shadow.enabled ? Math.max(0, offset) + shadow.blur * 2 + 2 : 0);
   return {
@@ -52,11 +54,11 @@ export function effectMargins(settings: BitmapSettings) {
 }
 
 /** Runs the enabled effects over an atlas page and returns the result as a new canvas. */
-export async function applyEffects(page: HTMLCanvasElement, settings: BitmapSettings): Promise<HTMLCanvasElement> {
+export async function applyEffects(page: HTMLCanvasElement, effects: Effects): Promise<HTMLCanvasElement> {
   const gl = await renderer();
   const texture = new Texture({ source: new CanvasSource({ resource: page }) });
   const sprite = new Sprite(texture);
-  const list = filters(settings);
+  const list = filters(effects);
   sprite.filters = list;
   const target = RenderTexture.create({ width: page.width, height: page.height });
   try {
