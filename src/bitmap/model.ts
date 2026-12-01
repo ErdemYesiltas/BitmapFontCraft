@@ -30,5 +30,4 @@ export interface Exporter {
   id: string;
   extension: string;
   write(data: BitmapFontData): string;
-  read(source: string): BitmapFontData;
 }

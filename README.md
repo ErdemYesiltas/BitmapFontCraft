@@ -1,15 +1,16 @@
 # BitmapFontCraft
 
-BitmapFontCraft turns a font into a bitmap font. Pick an installed font or add a font file, style it, and export a BMFont package. The app does not depend on any game engine or rendering library. It runs as a Craft editor inside StudioCraft, the same way Spine Studio does, and it can also run as a standalone macOS app. The design is in [DESIGN.md](DESIGN.md).
+BitmapFontCraft turns a font into a bitmap font. Pick an installed font or add a font file, style it, and export a BMFont package. Inside the app, PixiJS renders the effects and the preview; the exported files are plain BMFont and tied to no engine. It runs as a Craft editor inside StudioCraft, the same way Spine Studio does, and it can also run as a standalone macOS app. The design is in [DESIGN.md](DESIGN.md).
 
 - **Fonts**: TTF, OTF, WOFF, WOFF2 and TTC files, added with Open or by drag and drop. Installed fonts come from StudioCraft's font bridge, or from the Local Font Access API in Chromium.
 - **Style**:
   - character set presets, Unicode ranges and extra characters
   - size, line spacing and supersampling
-  - fill, stroke and shadow
+  - solid or gradient fill, and stroke
+  - Pixi filter effects: bevel, glow and drop shadow
   - kerning taken from the font
   - MaxRects atlas settings
-- **Export**: a ZIP with a BMFont text `.fnt` and its PNG pages. The live preview writes that `.fnt`, reads it back and draws from it.
+- **Export**: a ZIP with a BMFont text `.fnt` and its PNG pages. The live preview is a Pixi stage: Pixi's own BMFont parser reads that `.fnt`, and `BitmapText` draws from it. Scroll to zoom, drag to pan, and hover the atlas to inspect a glyph.
 - **`.bfcraft` documents**: these embed the source font file together with its settings.
 
 ## Develop

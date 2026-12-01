@@ -1,6 +1,6 @@
 # BitmapFontCraft — tasarım dokümanı
 
-> Webfont'tan bitmap font üreten tek amaçlı bir araç. Kurulu ya da eklenen bir fontu seçiyorsun, stilini ayarlıyorsun, BMFont olarak paketliyorsun. Herhangi bir motora, framework'e ya da şirket kütüphanesine bağlı değil. StudioCraft ekosisteminde Spine Studio ile aynı modelde çalışan, yerel kaynaklı (`source: "local"`) bir Craft editörü.
+> Webfont'tan bitmap font üreten tek amaçlı bir araç. Kurulu ya da eklenen bir fontu seçiyorsun, stilini ayarlıyorsun, BMFont olarak paketliyorsun. Uygulamanın içinde render için PixiJS kullanılıyor (efektler ve önizleme). Çıktı ise motordan bağımsız BMFont, hiçbir motora ya da şirket kütüphanesine bağlı değil. StudioCraft ekosisteminde Spine Studio ile aynı modelde çalışan, yerel kaynaklı (`source: "local"`) bir Craft editörü.
 >
 > Durum: 0.1 kodda · 2026-12-01 · id: `bitmapfontcraft` · belge: `.bfcraft`
 
@@ -10,20 +10,20 @@
 
 ```
 font listesi ──▶ font seç ──▶ stil ayarla ──▶ canlı önizleme ──▶ ZIP (.fnt + PNG)
- (kurulu + eklenen)            (karakter seti, dolgu,  (dışa aktarılacak
-                                kontur, gölge, atlas)   .fnt'den çizilir)
+ (kurulu + eklenen)            (karakter seti, dolgu,  (Pixi: .fnt'yi kendi
+                                kontur, efektler)       parser'ıyla okur)
 ```
 
 | Var | Yok (bilerek) |
 | --- | --- |
 | Kurulu ve eklenen fontların listesi, arama | Webfont önizleme ekranı, şelale, metrik katmanı |
-| Karakter seti, boyut, dolgu, kontur, gölge, kerning, atlas ayarları | Glif tarayıcı, font bilgi paneli |
+| Karakter seti, boyut, dolgu (düz/gradyan), kontur, kerning, efektler (bevel, parlama, gölge), atlas ayarları | Glif tarayıcı, font bilgi paneli |
 | Dışa aktarılacak dosyadan çizilen canlı önizleme ve atlas görünümü | Webfont dışa aktarma (alt küme, WOFF2) |
 | BMFont paketleme (ZIP) | Motora özel biçimler ve ayarlar |
 | `.bfcraft` proje belgesi (font + ayarlar) | |
 | Lisans uyarısı (`fsType` gömmeyi kısıtlıyorsa) | |
 
-**Tasarım ilkesi: tarafsız çıktı.** Uygulamada hiçbir motor ya da render kütüphanesi yok. Çıktı BMFont ailesi. Motorlara özel ince ayarlar ileride kullanıcının kaydettiği **çıktı profilleri** olacak, uygulamaya gömülmeyecek.
+**Tasarım ilkesi: tarafsız çıktı.** PixiJS yalnız uygulamanın içinde çalışıyor (efekt filtreleri, önizleme sahnesi). Dışa aktarılan dosyalar BMFont ailesi, Pixi'ye özel hiçbir şey yazılmıyor. Motorlara özel ince ayarlar ileride kullanıcının kaydettiği **çıktı profilleri** olacak, uygulamaya gömülmeyecek.
 
 ---
 
@@ -34,7 +34,7 @@ BitmapFontCraft, Spine Studio gibi launcher'ın içine gömülen yerel bir web p
 ```
 BitmapFontCraft/ (bu repo)                studiocraft-launcher/app
 ┌──────────────────────────┐   build.mjs   ┌───────────────────────────────────────────────┐
-│ src/  (React 19, Canvas) │ ────────────▶ │ target/craft-apps/bitmapfontcraft-web-0.1.0/   │
+│ src/  (React 19, Pixi 8) │ ────────────▶ │ target/craft-apps/bitmapfontcraft-web-0.1.0/   │
 │ build.mjs  (esbuild)     │               │   index.html, bitmapfontcraft.js, .css         │
 │ Info.plist (sürüm)       │               └───────────────┬───────────────────────────────┘
 └──────────────────────────┘                               │ package-macos.sh kopyalar
@@ -117,7 +117,8 @@ WebKit, Mac'te kurulu fontları JavaScript'e listelemiyor. Local Font Access API
 | --- | --- |
 | Karakter seti | Hazır setler: ASCII, Rakamlar, Rakamlar ve işaretler, Latin-1, Latin Extended-A, Türkçe, Kiril, Yunan. Unicode aralıkları (`U+0020-007E`), ek karakterler |
 | Boyut | Font boyutu (px), satır aralığı, supersampling 1×/2×/4× |
-| Stil | Dolgu rengi, kontur (kalınlık, renk, `round`/`miter`/`bevel`), gölge (X, Y, bulanıklık, renk, opaklık), fonttan kerning |
+| Dolgu ve kontur | Düz renk ya da dikey gradyan (üst/alt renk, fontun ascender–descender kutusu boyunca, her glifte aynı), kontur (kalınlık, renk, `round`/`miter`/`bevel`), fonttan kerning |
+| Efektler (Pixi filtreleri) | Bevel (kalınlık, ışık açısı, ışık/gölge rengi ve opaklığı), parlama (mesafe, güç, renk, opaklık), gölge (X, Y, bulanıklık, renk, opaklık) |
 | Atlas | En büyük sayfa (256–4096), padding, spacing, 2'nin kuvveti, çok sayfa |
 
 **Uyarılar:** fontta olmayan karakterler, atlas taşması, tek glifin atlastan büyük olması, kerning sınırı, lisans kısıtı.
@@ -131,18 +132,29 @@ WebKit, Mac'te kurulu fontları JavaScript'e listelemiyor. Local Font Access API
 | Katman | Seçim | Not |
 | --- | --- | --- |
 | UI | React 19.3 + lucide-react | Spine Studio ile aynı |
-| Çizim | Canvas 2D (`Path2D`) | Motor yok |
+| Vektör çizim | Canvas 2D (`Path2D`) | Dolgu + kontur, nonzero kuralıyla kesin |
+| Efektler + önizleme | pixi.js 8.23 + pixi-filters 6.1 | `BevelFilter`, `GlowFilter`, `DropShadowFilter`; önizleme `BitmapFont` + `BitmapText` |
 | Font ayrıştırma | fontkit 2.0.4 | TTF/OTF(CFF)/WOFF/WOFF2/TTC, GPOS kerning, glif path'leri |
 | Paketleme | maxrects-packer 2.7.4 | |
 | ZIP | fflate 0.8.3 | |
 | Şema | zod 4 | `.bfcraft` ve ayar doğrulama |
 | Build | esbuild 0.28, `target: safari17`, IIFE | Paketlenen her bağımlılığın lisansı `licenses/` altına kopyalanır |
 
-Paket boyutu yaklaşık 1,1 MB. Büyük kısmı fontkit'in Unicode verisi.
+Paket boyutu yaklaşık 1,75 MB (Pixi + filtreler ~0,65 MB, fontkit'in Unicode verisi ~1 MB).
 
-### 4.2 Glif çizimi
+### 4.2 Glif çizimi ve efektler
 
-fontkit glif path'i → `Path2D` → Canvas 2D. Önce supersampled bir katmana kontur, ardından dolgu çiziliyor. Sonra katman küçültülerek son glif görüntüsüne aktarılıyor, gölge de bu aşamada tek seferde atılıyor. Glif kutusu path'in bbox'ından hesaplanıyor ve kontur, gölge ve padding kadar büyütülüyor. Miter konturda köşe uzunluğu `miterLimit = 2` ile sınırlanıyor ve kenar payı buna göre ayrılıyor.
+```
+fontkit path ──▶ Canvas 2D (supersampled)  ──▶ maxrects ──▶ sayfa canvas ──▶ Pixi filtre geçişi ──▶ PNG
+                 dolgu (düz/gradyan) + kontur                                (bevel → parlama → gölge,
+                                                                              sayfa başına tek render)
+```
+
+- **Vektör kısım Canvas 2D'de.** Pixi 8.23'ün `Graphics` dolgusu delikleri sezgisel buluyor: `ShapePath.addPath` yalnız "önceki şeklin içinde kalan şekil delik olur" kuralına bakıyor, fontların nonzero kuralına değil. `B`, `8`, `%`, `®` gibi gliflerde yanlış dolgu riski var. Canvas 2D `Path2D` nonzero'yu kesin uyguluyor.
+- **Efektler Pixi'de.** Her glif görüntüsü, kontur + padding + efektlerin ulaşabileceği mesafe kadar kenar payı alıyor (`effectMargins`). Bu sayede filtreler bütün atlas sayfasına **tek geçişte** uygulanıyor ve bir glifin efekti komşusuna taşmıyor. Doğrulama: parlama 8, gölge (y 4, bulanıklık 3), bevel ve kontur 4 açıkken 95 glifin hiçbirinde kutu kenarında dolu piksel yok.
+- Efekt kapalıysa Pixi geçişi hiç çalışmıyor, sayfa Canvas 2D çıktısıyla bire bir aynı.
+- Pixi geçişi premultiplied alpha'da çalışıyor ve extract sırasında geri çevriliyor. Çok düşük alfalı kenarlarda 8 bitlik yuvarlama farkı olabilir.
+- Miter konturda `miterLimit = 2`, kenar payı buna göre.
 
 ### 4.3 Ara model ve dışa aktarıcılar
 
@@ -159,11 +171,12 @@ interface Exporter {
   id: string;
   extension: string;
   write(data: BitmapFontData): string;
-  read(source: string): BitmapFontData;   // önizleme bunu kullanıyor (round-trip)
 }
 ```
 
-0.1'de yalnız `bmfontText` var. Önizleme, dışa aktarılacak `.fnt`'yi yazıp geri okuyor ve ondan çiziyor. Yani önizlemede gördüğün şey dosyada yazan veri.
+0.1'de yalnız `bmfontText` var.
+
+**Önizleme (Pixi sahnesi, `PixiStage.tsx`):** Dışa aktarılacak `.fnt` metni Pixi'nin kendi `bitmapFontTextParser`'ı ile okunuyor. Ardından sayfa canvas'larından `BitmapFont` kuruluyor ve `BitmapText` ile çiziliyor. Yani önizleme hem dosyanın kendisini hem de gerçek bir BMFont tüketicisini gösteriyor. Sahne isteğe bağlı render ediyor (ticker yok). Tekerlek imleç etrafında zoom yapıyor, sürükleme kaydırıyor, atlas üzerine gelince glif kutusu ve bilgisi çıkıyor. 'Sığdır' ve '%100' düğmeleri var.
 
 ### 4.4 Modüller
 
@@ -180,17 +193,20 @@ src/
   bitmap/
     settings.ts           zod şeması + varsayılanlar
     charset.ts            hazır setler, Unicode aralıkları
-    rasterize.ts          path → canvas, kontur, gölge, supersampling
+    rasterize.ts          path → canvas: dolgu (düz/gradyan), kontur, supersampling
+    effects.ts            Pixi filtre geçişi (bevel, parlama, gölge) + kenar payları
     kerning.ts            çift başına önbellekli kerning
     generate.ts           çizim → maxrects → sayfalar + BitmapFontData
-    model.ts, exporters/bmfontText.ts, render.ts
-    BitmapView.tsx        üretim hook'u, önizleme, atlas
+    model.ts, exporters/bmfontText.ts
+    PixiStage.tsx         Pixi sahnesi: BitmapText önizleme, atlas, zoom/pan, hover
+    BitmapView.tsx        async üretim hook'u, araç çubuğu, durum satırı
     BitmapInspector.tsx   ayarlar, dışa aktarma, uyarılar
 ```
 
 ### 4.5 Performans
 
-- Üretim ana thread'de, 150 ms debounce ile.
+- Üretim async (Pixi geçişi yüzünden), 150 ms debounce ile.
+- 📊 Ölçüm (Chromium, Arial Black 72 px, ASCII): gradyan + kontur + bevel + parlama + gölge açıkken yeniden üretim ~90 ms (debounce hariç).
 - 📊 Ölçüm (Chromium, Arial): 319 karakter (~100 bin kerning çifti) ilk üretimde ana thread'i ~1,2 sn durdurdu. Bu yüzden kerning sınırı 320 karakter. Kerning çift başına önbellekte, yani stil değişikliği ya da yeni karakter yalnız eksik çiftleri hesaplatıyor.
 - Sonra: üretimi parçalara bölmek ya da worker + `OffscreenCanvas` (WebKit'te spike).
 
@@ -210,9 +226,11 @@ Bir bitmap font projesi: kaynak font (gömülü, sekme dosya yolu görmüyor), a
     "name": "title-font",
     "charset": { "presets": ["ascii", "turkish"], "ranges": "U+20AC", "extra": "" },
     "size": 48, "lineSpacing": 1, "supersample": 2,
-    "fill": { "color": "#ffffff" },
-    "stroke": { "width": 3, "color": "#1a1f3a", "join": "round" },
-    "shadow": { "enabled": true, "x": 0, "y": 3, "blur": 4, "color": "#000000", "alpha": 0.5 },
+    "fill": { "type": "gradient", "color": "#ffffff", "top": "#fff3b0", "bottom": "#f59e0b" },
+    "stroke": { "width": 4, "color": "#5a2200", "join": "round" },
+    "bevel": { "enabled": true, "thickness": 2, "angle": 45, "lightColor": "#ffffff", "lightAlpha": 0.7, "shadowColor": "#000000", "shadowAlpha": 0.7 },
+    "glow": { "enabled": true, "distance": 8, "strength": 2, "color": "#ffd166", "alpha": 1 },
+    "shadow": { "enabled": true, "x": 0, "y": 4, "blur": 3, "color": "#000000", "alpha": 0.5 },
     "kerning": true,
     "atlas": { "maxSize": 1024, "pot": true, "padding": 1, "spacing": 1, "multiPage": false }
   },
@@ -244,8 +262,8 @@ title-font.zip
 
 | Sürüm | Kapsam | Bitti sayılır, eğer… |
 | --- | --- | --- |
-| **0.1** (kodda) | Eklenen fontlar, kurulu fontların istemci tarafı, karakter seti, dolgu, kontur, gölge, kerning, maxrects, BMFont metin + PNG ZIP, round-trip önizleme, `.bfcraft`, lisans uyarısı | Launcher kaydı (§2.2) yapıldığında StudioCraft'ta proje klasöründen bir `.ttf` tıklanınca sekmede açılıyor. Üretilen ZIP en az iki bağımsız tüketicide önizlemeyle aynı görünüyor |
-| **0.2** | Launcher kurulu fontlar köprüsü (§2.3), gradyan dolgu, dış parlama, BMFont XML + JSON, ölçek varyantları (1×, 0.5×…), sabit genişlikli rakamlar, metin dosyalarından karakter toplama, çıktı profilleri | |
+| **0.1** (kodda) | Eklenen fontlar, kurulu fontların istemci tarafı, karakter seti, düz/gradyan dolgu, kontur, Pixi efektleri (bevel, parlama, gölge), kerning, maxrects, BMFont metin + PNG ZIP, Pixi önizleme sahnesi, `.bfcraft`, lisans uyarısı | Launcher kaydı (§2.2) yapıldığında StudioCraft'ta proje klasöründen bir `.ttf` tıklanınca sekmede açılıyor. Üretilen ZIP en az iki bağımsız tüketicide önizlemeyle aynı görünüyor |
+| **0.2** | Launcher kurulu fontlar köprüsü (§2.3), çok duraklı gradyan, iç gölge / outline filtreleri, BMFont XML + JSON, ölçek varyantları (1×, 0.5×…), sabit genişlikli rakamlar, metin dosyalarından karakter toplama, çıktı profilleri | |
 | **0.3** | MSDF/SDF, BMFont binary, worker'da üretim | |
 
 ---
@@ -264,7 +282,8 @@ title-font.zip
 
 | Risk | Önlem |
 | --- | --- |
-| Her şey yalnız Chromium'da test edildi, gerçek host WKWebView | İlk StudioCraft çalıştırmasında `drop` teslimini, indirmenin kaydetme paneline gitmesini ve `crypto.subtle`'ı kontrol et |
+| Her şey yalnız Chromium'da test edildi, gerçek host WKWebView | İlk StudioCraft çalıştırmasında `drop` teslimini, indirmenin kaydetme paneline gitmesini, `crypto.subtle`'ı ve WebGL'i (iki bağlam: efekt geçişi + sahne) kontrol et |
+| Pixi filtre görünümü GPU'ya göre çok az değişebilir | Aynı belge farklı makinede piksel piksel aynı olmayabilir. Efektsiz çıktı deterministik |
 | 32 MB teslim sınırı + base64 şişmesi | 24 MB üstünde uyarı. Ayrıca belge yalnız seçili fontu tutuyor |
 | Köprü yokken `HEAD` sondası konsola bir 404 yazıyor | Zararsız. Köprü gelince kaybolur |
 | BMFont tüketicileri arasında `yoffset`/`base`/padding yorum farkı | §6 uyumluluk testi, farklar çıktı profilleriyle çözülür |

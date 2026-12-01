@@ -75,8 +75,16 @@ export function BitmapInspector({ font, settings, onChange, state, onExport }: {
         onChange={value => set('supersample', value)} />
     </Section>
 
-    <Section title={t('sectionStyle')}>
-      <ColorField label={t('fieldFill')} value={settings.fill.color} onChange={color => set('fill', { color })} />
+    <Section title={t('sectionFill')}>
+      <SelectField label={t('fieldFillType')} value={settings.fill.type}
+        options={[{ value: 'solid' as const, label: t('fillSolid') }, { value: 'gradient' as const, label: t('fillGradient') }]}
+        onChange={type => set('fill', { type })} />
+      {settings.fill.type === 'solid'
+        ? <ColorField label={t('fieldFill')} value={settings.fill.color} onChange={color => set('fill', { color })} />
+        : <>
+          <ColorField label={t('fieldGradientTop')} value={settings.fill.top} onChange={top => set('fill', { top })} />
+          <ColorField label={t('fieldGradientBottom')} value={settings.fill.bottom} onChange={bottom => set('fill', { bottom })} />
+        </>}
       <NumberField label={t('fieldStroke')} value={settings.stroke.width} min={0} max={64} step={0.5}
         onChange={width => set('stroke', { width })} />
       {settings.stroke.width > 0 && <>
@@ -85,16 +93,43 @@ export function BitmapInspector({ font, settings, onChange, state, onExport }: {
           options={(['round', 'miter', 'bevel'] as const).map(value => ({ value, label: value }))}
           onChange={join => set('stroke', { join })} />
       </>}
+      <CheckField label={t('fieldKerning')} checked={settings.kerning} onChange={kerning => set('kerning', kerning)} />
+    </Section>
+
+    <Section title={t('sectionEffects')}>
+      <CheckField label={t('fieldBevel')} checked={settings.bevel.enabled} onChange={enabled => set('bevel', { enabled })} />
+      {settings.bevel.enabled && <>
+        <NumberField label={t('fieldBevelThickness')} value={settings.bevel.thickness} min={1} max={16} step={0.5}
+          onChange={thickness => set('bevel', { thickness })} />
+        <NumberField label={t('fieldBevelAngle')} value={settings.bevel.angle} min={0} max={360} step={5}
+          onChange={angle => set('bevel', { angle })} />
+        <ColorField label={t('fieldBevelLight')} value={settings.bevel.lightColor} onChange={lightColor => set('bevel', { lightColor })} />
+        <NumberField label={t('fieldBevelLightAlpha')} value={settings.bevel.lightAlpha} min={0} max={1} step={0.05}
+          onChange={lightAlpha => set('bevel', { lightAlpha })} />
+        <ColorField label={t('fieldBevelShadow')} value={settings.bevel.shadowColor} onChange={shadowColor => set('bevel', { shadowColor })} />
+        <NumberField label={t('fieldBevelShadowAlpha')} value={settings.bevel.shadowAlpha} min={0} max={1} step={0.05}
+          onChange={shadowAlpha => set('bevel', { shadowAlpha })} />
+      </>}
+      <CheckField label={t('fieldGlow')} checked={settings.glow.enabled} onChange={enabled => set('glow', { enabled })} />
+      {settings.glow.enabled && <>
+        <NumberField label={t('fieldGlowDistance')} value={settings.glow.distance} min={1} max={32}
+          onChange={distance => set('glow', { distance: Math.round(distance) })} />
+        <NumberField label={t('fieldGlowStrength')} value={settings.glow.strength} min={0} max={10} step={0.25}
+          onChange={strength => set('glow', { strength })} />
+        <ColorField label={t('fieldGlowColor')} value={settings.glow.color} onChange={color => set('glow', { color })} />
+        <NumberField label={t('fieldGlowAlpha')} value={settings.glow.alpha} min={0} max={1} step={0.05}
+          onChange={alpha => set('glow', { alpha })} />
+      </>}
       <CheckField label={t('fieldShadow')} checked={settings.shadow.enabled} onChange={enabled => set('shadow', { enabled })} />
       {settings.shadow.enabled && <>
         <NumberField label={t('fieldShadowX')} value={settings.shadow.x} min={-64} max={64} onChange={x => set('shadow', { x })} />
         <NumberField label={t('fieldShadowY')} value={settings.shadow.y} min={-64} max={64} onChange={y => set('shadow', { y })} />
-        <NumberField label={t('fieldShadowBlur')} value={settings.shadow.blur} min={0} max={64} onChange={blur => set('shadow', { blur })} />
+        <NumberField label={t('fieldShadowBlur')} value={settings.shadow.blur} min={0} max={32} step={0.5}
+          onChange={blur => set('shadow', { blur })} />
         <ColorField label={t('fieldShadowColor')} value={settings.shadow.color} onChange={color => set('shadow', { color })} />
         <NumberField label={t('fieldShadowAlpha')} value={settings.shadow.alpha} min={0} max={1} step={0.05}
           onChange={alpha => set('shadow', { alpha })} />
       </>}
-      <CheckField label={t('fieldKerning')} checked={settings.kerning} onChange={kerning => set('kerning', kerning)} />
     </Section>
 
     <Section title={t('sectionAtlas')}>

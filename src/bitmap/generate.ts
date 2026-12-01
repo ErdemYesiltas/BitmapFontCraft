@@ -4,7 +4,8 @@ import { resolveCharset } from './charset';
 import { kerningLimit, kerningPairs } from './kerning';
 import type { BitmapChar, BitmapFontData } from './model';
 import { lineMetrics, rasterizeGlyph, type GlyphImage } from './rasterize';
-import type { BitmapSettings } from './settings';
+import { applyEffects } from './effects';
+import { hasEffects, type BitmapSettings } from './settings';
 
 export class GenerateError extends Error {
   constructor(readonly code: 'empty' | 'glyphTooLarge' | 'atlasFull') {
@@ -25,7 +26,7 @@ export function pageFile(name: string, page: number, pages: number) {
   return pages === 1 ? `${name}.png` : `${name}_${page}.png`;
 }
 
-export function generate(font: Font, settings: BitmapSettings): Generated {
+export async function generate(font: Font, settings: BitmapSettings): Promise<Generated> {
   const requested = resolveCharset(settings.charset);
   const codePoints = requested.filter(codePoint => font.hasGlyphForCodePoint(codePoint));
   const missing = requested.filter(codePoint => !font.hasGlyphForCodePoint(codePoint));
@@ -47,7 +48,7 @@ export function generate(font: Font, settings: BitmapSettings): Generated {
   // Pages share one size, the largest bin, so the font header can state a single scaleW/scaleH.
   const scaleW = Math.max(1, ...bins.map(bin => bin.width));
   const scaleH = Math.max(1, ...bins.map(bin => bin.height));
-  const pages = Array.from({ length: pageCount }, (_, index) => {
+  const drawn = Array.from({ length: pageCount }, (_, index) => {
     const canvas = document.createElement('canvas');
     canvas.width = scaleW;
     canvas.height = scaleH;
@@ -58,6 +59,7 @@ export function generate(font: Font, settings: BitmapSettings): Generated {
     }
     return canvas;
   });
+  const pages = hasEffects(settings) ? await Promise.all(drawn.map(page => applyEffects(page, settings))) : drawn;
 
   const chars: BitmapChar[] = glyphs.map(glyph => {
     const place = placement.get(glyph) ?? { x: 0, y: 0, page: 0 };

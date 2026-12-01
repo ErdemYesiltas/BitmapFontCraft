@@ -1,4 +1,5 @@
 import type { Font, Glyph } from 'fontkit';
+import { effectMargins } from './effects';
 import type { BitmapSettings } from './settings';
 
 export interface GlyphImage {
@@ -23,24 +24,18 @@ export function lineMetrics(font: Font, settings: BitmapSettings) {
 /** Sharper miter corners fall back to bevel; it also bounds how far a corner can reach. */
 const miterLimit = 2;
 
-/** Pixels each glyph image extends past its outline on every side, for stroke, shadow and padding. */
+/** Pixels each glyph image extends past its outline on every side, for stroke, padding and effects. */
 function margins(settings: BitmapSettings) {
   const { width, join } = settings.stroke;
   const stroke = (width / 2) * (join === 'miter' ? miterLimit : 1);
-  const { enabled, x, y, blur } = settings.shadow;
-  const shadow = (offset: number) => (enabled ? Math.max(0, offset + blur) : 0);
   const extra = stroke + settings.atlas.padding + 1;
+  const effects = effectMargins(settings);
   return {
-    left: Math.ceil(extra + shadow(-x)),
-    right: Math.ceil(extra + shadow(x)),
-    top: Math.ceil(extra + shadow(-y)),
-    bottom: Math.ceil(extra + shadow(y)),
+    left: Math.ceil(extra + effects.left),
+    right: Math.ceil(extra + effects.right),
+    top: Math.ceil(extra + effects.top),
+    bottom: Math.ceil(extra + effects.bottom),
   };
-}
-
-function rgba(color: string, alpha: number) {
-  const value = parseInt(color.slice(1), 16);
-  return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
 }
 
 export function rasterizeGlyph(font: Font, glyph: Glyph, codePoint: number, settings: BitmapSettings): GlyphImage {
@@ -73,21 +68,22 @@ export function rasterizeGlyph(font: Font, glyph: Glyph, codePoint: number, sett
     context.strokeStyle = settings.stroke.color;
     context.stroke(path);
   }
-  context.fillStyle = settings.fill.color;
+  if (settings.fill.type === 'gradient') {
+    // In font units, so every glyph shares one gradient from the ascender to the descender.
+    const gradient = context.createLinearGradient(0, font.ascent, 0, font.descent);
+    gradient.addColorStop(0, settings.fill.top);
+    gradient.addColorStop(1, settings.fill.bottom);
+    context.fillStyle = gradient;
+  } else {
+    context.fillStyle = settings.fill.color;
+  }
   context.fill(path);
 
-  // Downsample, casting the shadow from the finished outline so stroke and fill share one shadow.
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const output = canvas.getContext('2d')!;
   output.imageSmoothingQuality = 'high';
-  if (settings.shadow.enabled) {
-    output.shadowColor = rgba(settings.shadow.color, settings.shadow.alpha);
-    output.shadowOffsetX = settings.shadow.x;
-    output.shadowOffsetY = settings.shadow.y;
-    output.shadowBlur = settings.shadow.blur;
-  }
   output.drawImage(layer, 0, 0, width, height);
   return { codePoint, canvas, width, height, xoffset: left, yoffset: base - top, xadvance };
 }

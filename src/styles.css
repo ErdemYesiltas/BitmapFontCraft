@@ -132,12 +132,14 @@ textarea { resize: vertical; width: 100%; }
 .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .selected-font { margin: 0; overflow-wrap: anywhere; }
 
-.stage { display: inline-block; max-width: 100%; overflow: auto; border-radius: 8px; border: 1px solid var(--line); margin-bottom: 12px; }
+.stage { flex: 1; min-height: 0; position: relative; }
 .stage.dark { background: #202124; }
 .stage.light { background: #fafafa; }
 .stage.checker { background: repeating-conic-gradient(#c9c9cc 0 25%, #ededf0 0 50%) 0 0 / 16px 16px; }
-.pixel { display: block; image-rendering: pixelated; }
-.atlas-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+.stage-host { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; }
+.stage-host:active { cursor: grabbing; }
+.stage-host canvas { display: block; }
+.status { padding: 6px 12px; border-top: 1px solid var(--line); min-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 @media (max-width: 900px) {
   .app { grid-template-columns: 180px minmax(0, 1fr); grid-template-areas: "header header" "message message" "fonts main" "inspector inspector"; grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 40%); }
