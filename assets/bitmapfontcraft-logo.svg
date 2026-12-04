@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">BitmapFontCraft</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#242741"/>
+      <stop offset="1" stop-color="#111421"/>
+    </linearGradient>
+    <linearGradient id="glyph" x1="0" y1="0" x2="0.72" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#eee7ff"/>
+      <stop offset="1" stop-color="#ae95ff"/>
+    </linearGradient>
+    <pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 0h12M0 0v12" fill="none" stroke="#b4a2ff" stroke-width="2" opacity=".12"/>
+    </pattern>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="57" fill="url(#tile)"/>
+  <rect x="13" y="13" width="230" height="230" rx="56" fill="none" stroke="#51496f" stroke-width="2"/>
+  <rect x="36" y="36" width="180" height="180" rx="28" fill="url(#grid)"/>
+  <path d="M100 60h48v24h24v24h24v84h-36v-36H88v36H52v-84h24V84h24z
+           M112 96h24v24h24v12H88v-12h24z"
+        fill="url(#glyph)" fill-rule="evenodd"/>
+  <path d="M172 60h16v16h-16z" fill="#b9a2ff"/>
+  <path d="M196 40h12v12h-12z" fill="#8272bd"/>
+</svg>
