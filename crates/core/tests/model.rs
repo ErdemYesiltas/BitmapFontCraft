@@ -527,3 +527,29 @@ fn woff_files_load_like_their_sfnt() {
     assert_eq!(Font::load_all("Abel-Regular.woff", woff,).unwrap().len(), 1);
     assert!(Font::load("junk.ttf", b"not a font".to_vec(), 0).is_err());
 }
+
+#[test]
+fn preview_text_is_set_with_advances_and_kerning() {
+    use bitmapfontcraft_core::preview::render_text;
+    let mut settings = small();
+    settings.recipe.layers = vec![Layer { fill: Some(Paint::Color("#ffffff".into())), ..Layer::default() }];
+    let generated = run(&settings);
+    let data = &generated.data;
+    assert!(render_text(&generated, "").is_none());
+    assert!(render_text(&generated, "   ").is_none());
+
+    let one = render_text(&generated, "H").unwrap();
+    let h = char_of(data, 'H');
+    assert_eq!((one.width, one.height), (h.width, h.height));
+    assert_eq!(one.pixel(h.width / 2, h.height / 2), generated.pages[0].pixel(h.x + h.width / 2, h.y + h.height / 2));
+
+    let pair = data.kernings.iter().find(|k| k.first == u32::from('A') && k.second == u32::from('V')).copied().unwrap();
+    let av = render_text(&generated, "AV").unwrap();
+    let (a, v) = (char_of(data, 'A'), char_of(data, 'V'));
+    let left = a.xoffset.min(a.xadvance + pair.amount + v.xoffset);
+    let right = (a.xoffset + a.width as i32).max(a.xadvance + pair.amount + v.xoffset + v.width as i32);
+    assert_eq!(av.width as i32, right - left);
+
+    let two = render_text(&generated, "H\nH").unwrap();
+    assert_eq!(two.height as i32, data.common.line_height + h.height as i32);
+}

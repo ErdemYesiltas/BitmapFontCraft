@@ -9,6 +9,9 @@ license = "MIT OR Apache-2.0"
 rust-version = "1.95"
 
 [workspace.dependencies]
+bitmapfontcraft-core = { path = "crates/core" }
+craft = { git = "https://github.com/storytold/craft-libs", rev = "d3eec80ea2925008f6ac10e5cd5f6206f7c96c00" }
+craft-i18n-build = { git = "https://github.com/storytold/craft-libs", rev = "d3eec80ea2925008f6ac10e5cd5f6206f7c96c00" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 skrifa = { version = "0.47", default-features = false, features = ["std"] }
@@ -39,3 +42,16 @@ harfrust = { opt-level = 2 }
 wuff = { opt-level = 2 }
 brotli-decompressor = { opt-level = 2 }
 png = { opt-level = 2 }
+
+# craft-libs pins one egui fork for every egui crate; [patch] applies only at the workspace root.
+[patch.crates-io]
+ecolor = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+emath = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+epaint = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui-winit = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+egui_glow = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+eframe = { git = "https://github.com/storytold/egui.git", rev = "399fc6e0ea65059e37de680f11ebbd177bf7d4ff" }
+winit = { git = "https://github.com/storytold/winit.git", rev = "3fd7ae64762f82a73b78bd24f453f82c4291067d" }

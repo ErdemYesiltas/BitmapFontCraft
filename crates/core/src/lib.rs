@@ -17,6 +17,7 @@ pub mod generate;
 pub mod image;
 pub mod kerning;
 pub mod pack;
+pub mod preview;
 pub mod raster;
 pub mod settings;
 

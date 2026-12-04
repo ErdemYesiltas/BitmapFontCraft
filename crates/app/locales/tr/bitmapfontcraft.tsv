@@ -1,0 +1,165 @@
+# Türkçe (tr) catalog for BitmapFontCraft. Columns: context <TAB> English <TAB> translation.
+
+	Open…	Aç…
+	Open Fonts or a Document	Font ya da Belge Aç
+	Save	Kaydet
+	Save the Document	Belgeyi Kaydet
+	Export ZIP…	ZIP olarak dışa aktar…
+	Export the Bitmap Font	Bitmap Fontu Dışa Aktar
+	Fonts and documents	Fontlar ve belgeler
+	Undo	Geri al
+	Redo	Yinele
+	Text	Metin
+	Samples	Örnekler
+	Preview	Önizleme
+	Properties	Özellikler
+	Choose a font	Bir font seç
+	Open a font file, style its layers, and export a bitmap font.	Bir font dosyası aç, katmanlarını biçimlendir ve bitmap font olarak dışa aktar.
+	Fonts	Yazı Tipleri
+	Added fonts	Eklenen fontlar
+	Drop TTF, OTF, WOFF, WOFF2 or .bfcraft files here, or use Open.	TTF, OTF, WOFF, WOFF2 ya da .bfcraft dosyalarını buraya bırak ya da Aç'ı kullan.
+	Search fonts	Font ara
+	Picks go to: {style}	Seçim gidiyor: {style}
+	Character Styles	Karakter Stilleri
+	New character style	Yeni karakter stili
+	Delete character style	Karakter stilini sil
+	Main style	Ana stil
+	Characters	Karakterler
+	Name	Ad
+	Typeface	Yazı tipi
+	Use main	Ana fontu kullan
+	While this style is picked, a typeface chosen in the Fonts panel goes to it. Use it for characters the main typeface lacks, too.	Bu stil seçiliyken Yazı Tipleri panelinde seçilen font bu stile gider. Ana fontta olmayan karakterler için de kullanabilirsin.
+	Own layers	Kendi katmanları
+	A copy of the main layers; edit it in the Layers panel while this style is picked.	Ana katmanların bir kopyası; bu stil seçiliyken Katmanlar panelinde düzenlenir.
+	Shift X	Kaydır X
+	Baseline shift	Taban kaydırma
+	Advance	İlerleme
+	(no characters)	(karakter yok)
+	Give some characters their own typeface, layers, size or position.	Bazı karakterlere kendi yazı tipini, katmanlarını, boyutunu ya da konumunu ver.
+	main typeface	ana yazı tipi
+	typeface not loaded	yazı tipi yüklü değil
+	Character	Karakter
+	Size	Boyut
+	Horizontal scale	Yatay ölçek
+	Vertical scale	Dikey ölçek
+	Tracking	İzleme
+	Leading	Satır aralığı
+	Gradient spans	Gradyan alanı
+	Line	Satır
+	Glyph	Glif
+	Layers	Katmanlar
+	New layer	Yeni katman
+	Duplicate layer	Katmanı çoğalt
+	Delete layer	Katmanı sil
+	Move up	Yukarı taşı
+	Move down	Aşağı taşı
+	Visible	Görünür
+	Layer name	Katman adı
+	Face	Yüz
+	Rim	Kenar
+	Glow	Işıma
+	Twin	İkiz
+	Layer {n}	Katman {n}
+	Opacity	Opaklık
+	Blend mode	Karışım modu
+	Tint	Renklendir
+	Fill	Dolgu
+	Stroke	Kontur
+	Width	Kalınlık
+	Offset	Ofset
+	Layer shadow	Katman gölgesi
+	Fill with	Dolgu
+	None	Yok
+	Color	Renk
+	Gradient	Gradyan
+	Stops	Duraklar
+	Add stop	Durak ekle
+	Remove stop	Durağı sil
+	Stop position	Durak konumu
+	Position	Konum
+	Outside	Dış
+	Center	Orta
+	Inside	İç
+	Angle	Açı
+	Distance	Uzaklık
+	Blur	Bulanıklık
+	Normal	Normal
+	Add	Ekle
+	Multiply	Çarp
+	Screen	Ekran
+	Overlay	Kaplama
+	Darken	Koyulaştır
+	Lighten	Açıklaştır
+	Color Dodge	Renk Soldurma
+	Color Burn	Renk Yanması
+	Hard Light	Sert Işık
+	Soft Light	Yumuşak Işık
+	Difference	Fark
+	Effects	Efektler
+	Bevel & Emboss	Eğim ve Kabartma
+	Outer Glow	Dış Işıma
+	Drop Shadow	Gölge Düşür
+	Thickness	Kalınlık
+	Highlight	Vurgu
+	Shade	Gölge
+	Highlight opacity	Vurgu opaklığı
+	Shade opacity	Gölge opaklığı
+	Spread	Yayılma
+	Strength	Güç
+	Effects run on the whole glyph after the layers.	Efektler katmanlardan sonra bütün glife uygulanır.
+	Character Set	Karakter Seti
+	ASCII	ASCII
+	Latin-1 Supplement	Latin-1 Ek
+	Latin Extended-A	Latin Genişletilmiş-A
+	Turkish	Türkçe
+	Cyrillic	Kiril
+	Greek	Yunan
+	Numbers & money	Sayılar ve para
+	Digits 0–9	Rakamlar 0–9
+	Separators & locale figures	Ayırıcılar ve dil rakamları
+	A–Z (ISO codes)	A–Z (ISO kodları)
+	Currencies	Para birimleri
+	All	Tümü
+	List	Liste
+	ISO codes	ISO kodları
+	Locales	Diller
+	More characters	Diğer karakterler
+	Unicode ranges	Unicode aralıkları
+	Not a list of ranges, like U+0020-007E, U+20AC.	Aralık listesi değil; örnek: U+0020-007E, U+20AC.
+	Extra characters	Ek karakterler
+	Currencies: {symbol} with symbol, {partial} partly, {iso} as ISO code only.	Para birimleri: {symbol} sembolle, {partial} kısmen, {iso} yalnız ISO koduyla.
+	Export	Dışa Aktar
+	File name	Dosya adı
+	Format	Biçim
+	Bake scale	Bake ölçeği
+	Supersampling	Supersampling
+	Padding	Boşluk
+	Extrude	Extrude
+	Max page size	En büyük sayfa
+	Kerning	Kerning
+	Power of two	2'nin kuvveti
+	Multiple pages	Çok sayfa
+	Kerning is skipped above {limit} characters.	{limit} karakterin üstünde kerning atlanıyor.
+	This font's license only allows preview & print embedding. Check the license before shipping a bitmap made from it.	Bu fontun lisansı yalnız önizleme ve baskı için gömmeye izin veriyor. Ondan üretilen bitmap'i dağıtmadan önce lisansı kontrol et.
+	This font's license does not allow embedding. Check the license before shipping a bitmap made from it.	Bu fontun lisansı gömmeye izin vermiyor. Ondan üretilen bitmap'i dağıtmadan önce lisansı kontrol et.
+	{file}  {width}×{height}	{file}  {width}×{height}
+	{percent}% filled	%{percent} dolu
+	Generated in {ms} ms	{ms} ms'de üretildi
+	Unsaved changes	Kaydedilmemiş değişiklikler
+	Saved {file}	{file} kaydedildi
+	Exported {file}	{file} dışa aktarıldı
+	Saved. The document is larger than 24 MB, so StudioCraft may not be able to open it from the project folder.	Kaydedildi. Belge 24 MB'tan büyük, StudioCraft onu proje klasöründen açamayabilir.
+	The glyphs don't fit on one page. Increase the page size or allow multiple pages.	Glifler tek sayfaya sığmıyor. Sayfa boyutunu artır ya da çok sayfaya izin ver.
+	A glyph is larger than the page. Increase the page size or lower the font size.	Bir glif sayfadan büyük. Sayfa boyutunu artır ya da font boyutunu düşür.
+	None of the selected characters are in this font.	Seçilen karakterlerin hiçbiri bu fontta yok.
+	The font cannot be read.	Font okunamıyor.
+	Could not open {file}: {reason}	{file} açılamadı: {reason}
+	Could not save: {reason}	Kaydedilemedi: {reason}
+	Export failed: {reason}	Dışa aktarma başarısız: {reason}
+	System language	Sistem dili
+	Interface language	Arayüz dili
+@plural	{n} glyph|{n} glyphs	{n} glif|{n} glif
+@plural	{n} page|{n} pages	{n} sayfa|{n} sayfa
+@plural	{n} kerning pair|{n} kerning pairs	{n} kerning çifti|{n} kerning çifti
+@plural	{n} character not in the font|{n} characters not in the font	{n} karakter fontta yok|{n} karakter fontta yok
+@id	language.name	Türkçe

@@ -1,0 +1,151 @@
+use super::{AppCommand, Purpose, State, export_zip, fire, open_file, save_to, shell};
+use bitmapfontcraft_core::settings::Preset;
+use craft::egui::{Key, Modifiers, Vec2};
+use craft::ui::testing::Fixture;
+use craft::zip::{Archive, Limits};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+const ABEL: &[u8] = include_bytes!("../../core/tests/fonts/Abel-Regular.ttf");
+const ABEEZEE: &[u8] = include_bytes!("../../core/tests/fonts/ABeeZee-Regular.ttf");
+
+fn fixture(state: &Rc<RefCell<State>>) -> Fixture {
+    let shown = Rc::clone(state);
+    let mut fixture = Fixture::new(move |ui| shell(ui, &mut shown.borrow_mut()));
+    fixture.window(Vec2::new(1440.0, 900.0)).settle();
+    fixture
+}
+
+fn app() -> (Fixture, Rc<RefCell<State>>) {
+    let state = Rc::new(RefCell::new(State::default()));
+    open_file(&mut state.borrow_mut(), "Abel-Regular.ttf", ABEL.to_vec(), None);
+    (fixture(&state), state)
+}
+
+fn texts(fixture: &Fixture) -> Vec<String> {
+    fixture.texts().iter().map(|t| t.text.clone()).collect()
+}
+
+fn shows(fixture: &Fixture, text: &str) -> bool {
+    fixture.texts().iter().any(|t| t.text == text)
+}
+
+fn click(fixture: &mut Fixture, label: &str) {
+    let target = fixture.by_label(label).unwrap_or_else(|| panic!("no {label:?} in {:?}", texts(fixture)));
+    fixture.click(&target).settle();
+}
+
+fn type_into(fixture: &mut Fixture, label: &str, text: &str) {
+    click(fixture, label);
+    fixture.key(Key::A, Modifiers::COMMAND).type_text(text).key(Key::Enter, Modifiers::NONE).settle();
+}
+
+#[test]
+fn without_a_font_the_empty_state_asks_for_one() {
+    let state = Rc::new(RefCell::new(State::default()));
+    let f = fixture(&state);
+    assert!(shows(&f, "Choose a font"), "{:?}", texts(&f));
+    assert!(!texts(&f).iter().any(|t| t.ends_with("glyphs")));
+    fire(&mut state.borrow_mut(), AppCommand::Export);
+    assert_eq!(state.borrow().ask, None);
+    fire(&mut state.borrow_mut(), AppCommand::Open);
+    assert_eq!(state.borrow().ask, Some(Purpose::Open));
+}
+
+#[test]
+fn a_font_is_baked_and_counted() {
+    let (f, _) = app();
+    for text in ["96 glyphs", "1 page · 1024×256", "285 kerning pairs", "font.png  1024×256"] {
+        assert!(shows(&f, text), "{text:?} in {:?}", texts(&f));
+    }
+}
+
+#[test]
+fn a_typed_size_is_one_undoable_step() {
+    let (mut f, state) = app();
+    type_into(&mut f, "Size", "32");
+    assert_eq!(state.borrow().doc.settings().recipe.font.size, 32.0);
+    assert!(shows(&f, "font.png  512×256"), "{:?}", texts(&f));
+    fire(&mut state.borrow_mut(), AppCommand::Undo);
+    f.settle();
+    assert_eq!(state.borrow().doc.settings().recipe.font.size, 64.0);
+    assert!(shows(&f, "font.png  1024×256"));
+}
+
+#[test]
+fn layers_are_added_picked_and_named_by_role() {
+    let (mut f, state) = app();
+    click(&mut f, "New layer");
+    assert_eq!(state.borrow().doc.settings().recipe.layers.len(), 2);
+    assert_eq!(state.borrow().layer, 1);
+    click(&mut f, "Move down");
+    assert_eq!(state.borrow().layer, 0);
+    assert!(shows(&f, "Layer 1"), "{:?}", texts(&f));
+    click(&mut f, "Delete layer");
+    assert_eq!(state.borrow().doc.settings().recipe.layers.len(), 1);
+    fire(&mut state.borrow_mut(), AppCommand::Undo);
+    f.settle();
+    assert_eq!(state.borrow().doc.settings().recipe.layers.len(), 2);
+}
+
+#[test]
+fn a_character_style_takes_characters_and_a_typeface() {
+    let (mut f, state) = app();
+    open_file(&mut state.borrow_mut(), "ABeeZee-Regular.ttf", ABEEZEE.to_vec(), None);
+    f.settle();
+    click(&mut f, "New character style");
+    assert!(state.borrow().style.is_some());
+    assert!(shows(&f, "Picks go to: (no characters)"), "{:?}", texts(&f));
+    type_into(&mut f, "Characters", "0123");
+    click(&mut f, "ABeeZee Regular");
+    let s = state.borrow();
+    let style = &s.doc.settings().overrides[0];
+    assert_eq!(style.chars, "0123");
+    let key = style.font.clone().unwrap();
+    assert_eq!(s.doc.font(&key).map(|font| font.postscript_name.as_str()), Some("ABeeZee-Regular"));
+    assert_eq!(s.doc.main_font().map(|font| font.postscript_name.as_str()), Some("Abel-Regular"));
+}
+
+#[test]
+fn a_charset_with_nothing_drawable_says_so() {
+    let (mut f, state) = app();
+    {
+        let mut s = state.borrow_mut();
+        let mut next = s.doc.snapshot().clone();
+        next.settings.charset.presets.clear();
+        next.settings.charset.separators = false;
+        next.settings.charset.digits = false;
+        s.change(next);
+    }
+    f.window(Vec2::new(1440.0, 2800.0)).settle();
+    assert!(shows(&f, "None of the selected characters are in this font."), "{:?}", texts(&f));
+    click(&mut f, "Cyrillic");
+    assert_eq!(state.borrow().doc.settings().charset.presets, [Preset::Cyrillic]);
+    assert!(shows(&f, "None of the selected characters are in this font."));
+}
+
+#[test]
+fn export_holds_the_description_and_its_pages() {
+    let (_, state) = app();
+    let zip = export_zip(&state.borrow()).unwrap();
+    let archive = Archive::open(&zip, Limits { max_entries: 16, max_total_bytes: 64 << 20 }).unwrap();
+    assert_eq!(archive.names().map(|name| name.into_owned()).collect::<Vec<_>>(), ["font.xml", "font.png"]);
+}
+
+#[test]
+fn a_saved_document_opens_as_it_was() {
+    let (mut f, state) = app();
+    type_into(&mut f, "Size", "48");
+    let path = std::env::temp_dir().join(format!("bitmapfontcraft-screen-{}.bfcraft", std::process::id()));
+    save_to(&mut state.borrow_mut(), path.clone());
+    f.settle();
+    assert!(shows(&f, &format!("Saved {}", path.file_name().unwrap().to_string_lossy())), "{:?}", texts(&f));
+    assert!(!state.borrow().doc.unsaved());
+
+    let mut reopened = State::default();
+    open_file(&mut reopened, "x.bfcraft", std::fs::read(&path).unwrap(), Some(path.clone()));
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(reopened.doc.settings(), state.borrow().doc.settings());
+    assert_eq!(reopened.doc.main_font().map(|font| font.postscript_name.as_str()), Some("Abel-Regular"));
+    assert_eq!(reopened.doc.path.as_deref(), Some(path.as_path()));
+}
