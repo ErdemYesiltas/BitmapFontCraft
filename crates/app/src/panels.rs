@@ -17,15 +17,16 @@ use craft::theme::{Rgba, Srgba};
 use craft::ui::buttons::{Button, IconButton};
 use craft::ui::choice::{Checkbox, Segmented, Swatch};
 use craft::ui::contract::{
-    Bind, Entry, Gap, LeastWidth, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, WrapWidth,
+    Bind, Entry, Gap, LabelScheme, LeastWidth, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing,
+    WrapWidth,
 };
 use craft::ui::display::{Shade, Text};
-use craft::ui::form::Field;
+use craft::ui::form::{Field, FieldGroup};
 use craft::ui::layout_components::{Row as Line, Stack};
 use craft::ui::list::{List, ListRow};
 use craft::ui::pickers::Select;
 use craft::ui::runtime::env::{Env, Label};
-use craft::ui::sections::Section;
+use craft::ui::sections::{HeaderStrength, Section};
 use craft::ui::style::TypeRole;
 use craft::ui::text::{NumberField, TextField};
 use std::ops::RangeInclusive;
@@ -184,7 +185,7 @@ fn styles(ui: &mut Ui, s: &mut State, next: &mut Snapshot, w: &Words) {
         overrides.push(Override::new(id.clone(), ""));
         s.style = Some(id);
         s.step = Some("add style");
-        s.layer = next.settings.recipe.layers.len().saturating_sub(1);
+        s.layer = Some(usize::MAX);
         return;
     }
     if delete {
@@ -228,11 +229,11 @@ fn styles(ui: &mut Ui, s: &mut State, next: &mut Snapshot, w: &Words) {
     let picked = selection.lead.filter(|id| !id.is_empty());
     if picked != s.style {
         s.style = picked;
-        s.layer = usize::MAX;
+        s.layer = Some(usize::MAX);
     }
     let main_layers = next.settings.recipe.layers.clone();
     let Some(style) = next.settings.overrides.iter_mut().find(|style| Some(&style.id) == s.style.as_ref()) else { return };
-    Stack::new().gap(Gap::Stack).show(ui, |ui, _| {
+    FieldGroup::new(w.char_styles.clone()).labels(LabelScheme::Form).show(ui, |ui, _| {
         Field::new(w.style_chars.clone()).show(ui, |ui, _| {
             TextField::new(w.style_chars.clone(), Bind::bound(&mut style.chars)).placeholder("₺€$ 0123456789").sizing(Sizing::FillWidth).show(ui);
         });
@@ -282,17 +283,20 @@ pub fn properties(ui: &mut Ui, s: &mut State) {
         .gap(Gap::Stack)
         .scroll(Scroll::vertical())
         .show(ui, |ui, _| {
-            Section::new(w.character.clone())
-                .show(ui, |ui, _| Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| character(ui, &mut next.settings.recipe, &w)));
+            Section::new(w.character.clone()).show(ui, |ui, _| {
+                FieldGroup::new(w.character.clone()).labels(LabelScheme::Form).show(ui, |ui, _| character(ui, &mut next.settings.recipe, &w))
+            });
             Section::new(w.layers.clone())
                 .show(ui, |ui, _| Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| layers(ui, s, &mut next.settings, &w)));
-            Section::new(w.effects.clone())
-                .initially_open(false)
-                .show(ui, |ui, _| Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| effects(ui, &mut next.settings.effects, &w)));
-            Section::new(w.charset.clone())
-                .show(ui, |ui, _| Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| charset(ui, s, &mut next.settings.charset, &w)));
-            Section::new(w.export.clone())
-                .show(ui, |ui, _| Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| export(ui, s, &mut next.settings, &w)));
+            Section::new(w.effects.clone()).initially_open(false).show(ui, |ui, _| {
+                FieldGroup::new(w.effects.clone()).labels(LabelScheme::Form).show(ui, |ui, _| effects(ui, &mut next.settings.effects, &w))
+            });
+            Section::new(w.charset.clone()).show(ui, |ui, _| {
+                FieldGroup::new(w.charset.clone()).labels(LabelScheme::Form).show(ui, |ui, _| charset(ui, s, &mut next.settings.charset, &w))
+            });
+            Section::new(w.export.clone()).show(ui, |ui, _| {
+                FieldGroup::new(w.export.clone()).labels(LabelScheme::Form).show(ui, |ui, _| export(ui, s, &mut next.settings, &w))
+            });
         });
     if next != *s.doc.snapshot() {
         s.change(next);
@@ -350,85 +354,96 @@ fn blend_name(w: &Words, blend: BlendMode) -> Label {
     }
 }
 
-/// The layer stack, top first, and the picked layer's properties under it. A picked character
-/// style with its own layers edits those.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum LayerStep {
+    Up,
+    Down,
+    Duplicate,
+    Delete,
+}
+
+/// The layer stack, top first: each layer is a band that opens its properties under it, one layer at a
+/// time. A picked character style with its own layers edits those.
 fn layers(ui: &mut Ui, s: &mut State, settings: &mut BitmapSettings, w: &Words) {
     let own = s.style.as_ref().and_then(|id| settings.overrides.iter_mut().find(|style| style.id == *id)).and_then(|style| style.layers.as_mut());
     let layers = match own {
         Some(layers) => layers,
         None => &mut settings.recipe.layers,
     };
-    if s.layer >= layers.len() {
-        s.layer = layers.len().saturating_sub(1);
-    }
-    let picked = s.layer;
-    let (mut add, mut duplicate, mut delete, mut up, mut down) = (false, false, false, false, false);
-    Line::new().gap(Gap::Row).show(ui, |ui, _| {
-        let room = layers.len() < MAX_LAYERS;
-        add = IconButton::new(IconId::new("plus")).label(w.layer_add.clone()).enabled(room).show(ui).clicked();
-        duplicate = IconButton::new(IconId::new("copy")).label(w.layer_duplicate.clone()).enabled(room).show(ui).clicked();
-        delete = IconButton::new(IconId::new("trash")).label(w.layer_delete.clone()).enabled(layers.len() > 1).show(ui).clicked();
-        up = IconButton::new(IconId::new("arrow_up")).label(w.layer_up.clone()).enabled(picked + 1 < layers.len()).show(ui).clicked();
-        down = IconButton::new(IconId::new("arrow_down")).label(w.layer_down.clone()).enabled(picked > 0).show(ui).clicked();
-    });
-    if add || duplicate {
-        let layer = if duplicate { layers[picked].clone() } else { Layer::default() };
-        layers.insert(picked + 1, layer);
-        s.layer = picked + 1;
+    let count = layers.len();
+    let mut open = s.layer.map(|index| index.min(count.saturating_sub(1)));
+    let add = IconButton::new(IconId::new("plus")).label(w.layer_add.clone()).enabled(count < MAX_LAYERS).show(ui).clicked();
+    if add {
+        let at = open.map_or(count, |index| index + 1);
+        layers.insert(at, Layer::default());
+        s.layer = Some(at);
         s.step = Some("add layer");
         return;
     }
-    if delete {
-        layers.remove(picked);
-        s.layer = picked.saturating_sub(1);
-        s.step = Some("delete layer");
-        return;
-    }
-    if up || down {
-        let to = if up { picked + 1 } else { picked - 1 };
-        layers.swap(picked, to);
-        s.layer = to;
-        s.step = Some("move layer");
-        return;
-    }
-    let rows: Vec<(usize, String, String)> = (0..layers.len())
-        .rev()
-        .map(|index| {
-            let layer = &layers[index];
-            let mut badges = Vec::new();
-            if !layer.visible {
-                badges.push("—".to_owned());
+    let mut step = None;
+    for index in (0..count).rev() {
+        let name = layer_name(layers, index, w);
+        let layer = &mut layers[index];
+        let mut shown = open == Some(index);
+        let mut visible = layer.visible;
+        ui.push_id(("layer", index), |ui| {
+            Section::new(name.clone())
+                .strength(HeaderStrength::Band)
+                .open(Bind::bound(&mut shown))
+                .controls(|ui, _| {
+                    let icon = IconId::new(if visible { "eye" } else { "eye_off" });
+                    if IconButton::new(icon).label(w.layer_visible.clone()).show(ui).clicked() {
+                        visible = !visible;
+                    }
+                })
+                .show(ui, |ui, _| step = layer_editor(ui, layer, &name, index, count, w));
+        });
+        layer.visible = visible;
+        if shown && open != Some(index) {
+            open = Some(index);
+        } else if !shown && open == Some(index) {
+            open = None;
+        }
+        if let Some(step) = step.filter(|_| open == Some(index)) {
+            s.layer = Some(index);
+            let (label, to) = match step {
+                LayerStep::Up => ("move layer", index + 1),
+                LayerStep::Down => ("move layer", index - 1),
+                LayerStep::Duplicate => ("add layer", index + 1),
+                LayerStep::Delete => ("delete layer", index.saturating_sub(1)),
+            };
+            match step {
+                LayerStep::Up | LayerStep::Down => layers.swap(index, to),
+                LayerStep::Duplicate => {
+                    let copy = layers[index].clone();
+                    layers.insert(to, copy);
+                }
+                LayerStep::Delete => _ = layers.remove(index),
             }
-            if layer.opacity < 1.0 {
-                badges.push(format!("{:.0}%", layer.opacity * 100.0));
-            }
-            if layer.blend != BlendMode::Normal {
-                badges.push(blend_name(w, layer.blend).as_str().to_owned());
-            }
-            (index, layer_name(layers, index, w), badges.join(" · "))
-        })
-        .collect();
-    let mut selection = Selection::single(picked);
-    let items = keyed(&rows, |row: &(usize, String, String)| row.0);
-    List::<usize>::new(w.layers.clone()).natural_height(true).select(SelectMode::Single).selection(Bind::bound(&mut selection)).show_items(
-        ui,
-        &items,
-        &mut |index, _| {
-            let row = rows.iter().find(|row| row.0 == *index);
-            ListRow::new(row.map(|r| r.1.clone()).unwrap_or_default()).trailing(row.map(|r| r.2.clone()).unwrap_or_default())
-        },
-    );
-    if let Some(index) = selection.lead.filter(|index| *index != picked) {
-        s.layer = index;
-        return;
+            s.layer = Some(to);
+            s.step = Some(label);
+            return;
+        }
     }
-    let name = layer_name(layers, picked, w);
-    let Some(layer) = layers.get_mut(picked) else { return };
-    ui.push_id(("layer", picked), |ui| layer_editor(ui, layer, &name, w));
+    s.layer = open;
 }
 
-fn layer_editor(ui: &mut Ui, layer: &mut Layer, name: &str, w: &Words) {
-    Stack::new().gap(Gap::Stack).show(ui, |ui, _| {
+fn layer_editor(ui: &mut Ui, layer: &mut Layer, name: &str, index: usize, count: usize, w: &Words) -> Option<LayerStep> {
+    let mut step = None;
+    Line::new().gap(Gap::Row).show(ui, |ui, _| {
+        let room = count < MAX_LAYERS;
+        for (icon, label, enabled, picked) in [
+            ("arrow_up", &w.layer_up, index + 1 < count, LayerStep::Up),
+            ("arrow_down", &w.layer_down, index > 0, LayerStep::Down),
+            ("copy", &w.layer_duplicate, room, LayerStep::Duplicate),
+            ("trash", &w.layer_delete, count > 1, LayerStep::Delete),
+        ] {
+            if IconButton::new(IconId::new(icon)).label(label.clone()).enabled(enabled).show(ui).clicked() {
+                step = Some(picked);
+            }
+        }
+    });
+    FieldGroup::new(w.layers.clone()).labels(LabelScheme::Form).show(ui, |ui, _| {
         let mut typed = layer.name.clone().unwrap_or_default();
         Field::new(w.layer_name.clone()).show(ui, |ui, _| {
             TextField::new(w.layer_name.clone(), Bind::bound(&mut typed)).placeholder(name.to_owned()).sizing(Sizing::FillWidth).show(ui);
@@ -437,7 +452,6 @@ fn layer_editor(ui: &mut Ui, layer: &mut Layer, name: &str, w: &Words) {
         if typed != layer.name.clone().unwrap_or_default() {
             layer.name = (!typed.is_empty()).then_some(typed);
         }
-        check(ui, w.layer_visible.clone(), &mut layer.visible);
         percent(ui, w.opacity.clone(), &mut layer.opacity);
         let blends: Vec<Entry<BlendMode>> = BlendMode::ALL.iter().map(|blend| Entry::new(*blend, blend_name(w, *blend))).collect();
         Field::new(w.blend.clone()).show(ui, |ui, _| {
@@ -495,6 +509,7 @@ fn layer_editor(ui: &mut Ui, layer: &mut Layer, name: &str, w: &Words) {
             });
         }
     });
+    step
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]

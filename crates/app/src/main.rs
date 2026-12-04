@@ -21,10 +21,11 @@ use craft::settings::{Location, SettingsStore};
 use craft::theme::variant::Tone;
 use craft::ui::bars::{Bar, BarKind};
 use craft::ui::buttons::{Button, IconButton};
-use craft::ui::contract::{Bind, BodyCx, CommandSet as _, Entry, Gap, Pad, Props as _, Scroll, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, BodyCx, CommandSet as _, Entry, Gap, Pad, Props as _, Scroll, Show as _, ShowContainer as _, Sizing};
 use craft::ui::display::{Divider, Picture, PictureSize, Shade, Text};
 use craft::ui::layout_components::Stack;
 use craft::ui::list::ThumbAspect;
+use craft::ui::notices::{Notice, NoticeAction, NoticeIcon, NoticeLayout};
 use craft::ui::pickers::Select;
 use craft::ui::runtime::env::{Env, Label, RootEnv, WindowKey};
 use craft::ui::runtime::frame::{FrameInput, FrameOutput};
@@ -95,8 +96,8 @@ struct Baked {
 pub struct State {
     doc: Doc,
     preview_text: String,
-    /// The picked layer of the layers being edited (the main ones, or the picked style's own).
-    layer: usize,
+    /// The open layer of the layers being edited (the main ones, or the picked style's own); `None` shows them all closed.
+    layer: Option<usize>,
     /// The id of the picked character style; `None` edits the main style.
     style: Option<String>,
     fonts_query: String,
@@ -117,7 +118,7 @@ impl Default for State {
         State {
             doc: Doc::default(),
             preview_text: SAMPLES[0].into(),
-            layer: 0,
+            layer: None,
             style: None,
             fonts_query: String::new(),
             baked: Baked::default(),
@@ -226,7 +227,7 @@ fn open_file(s: &mut State, name: &str, bytes: Vec<u8>, path: Option<PathBuf>) {
             Ok(opened) => {
                 s.preview_text.clone_from(&opened.preview_text);
                 s.doc = Doc::opened(opened, path.clone());
-                s.layer = s.doc.settings().recipe.layers.len().saturating_sub(1);
+                s.layer = Some(usize::MAX);
                 s.style = None;
                 s.message = None;
                 s.touched = path;
@@ -242,7 +243,7 @@ fn open_file(s: &mut State, name: &str, bytes: Vec<u8>, path: Option<PathBuf>) {
             {
                 let next = Snapshot { main: Some(first.clone()), ..s.doc.snapshot().clone() };
                 s.change(next);
-                s.layer = s.doc.settings().recipe.layers.len().saturating_sub(1);
+                s.layer = Some(usize::MAX);
             }
         }
         Err(e) => failed(s, e.to_string()),
@@ -503,41 +504,49 @@ fn color_image(page: &Page) -> craft::egui::ColorImage {
 fn body(ui: &mut craft::egui::Ui, _cx: &mut BodyCx<'_>, s: &mut State) {
     let w = Env::of(ui).words::<Words>();
     if s.doc.main_font().is_none() {
-        let mut open = false;
-        Stack::new().fill().pad(Pad::Page).gap(Gap::Section).show(ui, |ui, _| {
-            Text::new(w.empty_title.clone()).role(TypeRole::Heading).show(ui);
-            Text::new(w.empty_body.clone()).show(ui);
-            Text::new(w.fonts_hint.clone()).shade(Shade::Muted).show(ui);
-            open = Button::new(w.open.clone()).variant(Variant::PRIMARY).show(ui).clicked();
-        });
-        if open {
+        let shown = Notice::new(Tone::Neutral, w.empty_body.clone())
+            .layout(NoticeLayout::Centred)
+            .title(w.empty_title.clone())
+            .icon(NoticeIcon::Custom(IconId::new("folder").into()))
+            .action(NoticeAction::new(w.open.clone()).default_action())
+            .sizing(Sizing::Fill)
+            .show(ui);
+        if shown.action == Some(0) {
             fire(s, AppCommand::Open);
         }
         return;
     }
     let revision = s.doc.revision();
-    Stack::new().fill().pad(Pad::Page).gap(Gap::Section).scroll(Scroll::both()).show(ui, |ui, _| match &s.baked.result {
+    let room = ui.available_width() - 64.0;
+    let points = ui.ctx().pixels_per_point();
+    let extent = |page: &Page| if page.width as f32 / points > room { PictureSize::Fill } else { PictureSize::DevicePixels };
+    Stack::new().fill().pad(Pad::Page).gap(Gap::Section).scroll(Scroll::vertical()).show(ui, |ui, _| match &s.baked.result {
         Some(Err(error)) => {
-            Text::new(error_text(&w, *error)).tone(Tone::Bad).show(ui);
+            Notice::new(Tone::Bad, error_text(&w, *error)).layout(NoticeLayout::Centred).show(ui);
         }
         Some(Ok(generated)) => {
             if let Some((text, Some(page))) = &s.baked.text {
-                let image = || color_image(page);
-                Picture::new(w.preview.clone(), hash_key(&(revision, "text", text)), &image)
-                    .aspect(ThumbAspect::from_ratio(page.width as f32 / page.height.max(1) as f32))
-                    .extent(PictureSize::DevicePixels)
-                    .checker(false)
-                    .show(ui);
+                Stack::new().fill_width().gap(Gap::Row).show(ui, |ui, _| {
+                    Text::new(w.preview.clone()).role(TypeRole::SectionCaption).show(ui);
+                    let image = || color_image(page);
+                    Picture::new(w.preview.clone(), hash_key(&(revision, "text", text)), &image)
+                        .aspect(ThumbAspect::from_ratio(page.width as f32 / page.height.max(1) as f32))
+                        .extent(extent(page))
+                        .checker(false)
+                        .show(ui);
+                });
             }
             for (index, page) in generated.pages.iter().enumerate() {
                 let file = generated.data.pages.get(index).map(|f| f.file.clone()).unwrap_or_default();
                 let (width, height) = (page.width.to_string(), page.height.to_string());
-                Text::new(w.page_caption.fill(&[("file", &file), ("width", &width), ("height", &height)])).shade(Shade::Muted).show(ui);
-                let image = || color_image(page);
-                Picture::new(file, hash_key(&(revision, "page", index)), &image)
-                    .aspect(ThumbAspect::from_ratio(page.width as f32 / page.height.max(1) as f32))
-                    .extent(PictureSize::DevicePixels)
-                    .show(ui);
+                Stack::new().fill_width().gap(Gap::Row).show(ui, |ui, _| {
+                    Text::new(w.page_caption.fill(&[("file", &file), ("width", &width), ("height", &height)])).shade(Shade::Muted).show(ui);
+                    let image = || color_image(page);
+                    Picture::new(file.clone(), hash_key(&(revision, "page", index)), &image)
+                        .aspect(ThumbAspect::from_ratio(page.width as f32 / page.height.max(1) as f32))
+                        .extent(extent(page))
+                        .show(ui);
+                });
             }
         }
         None => {}

@@ -1,5 +1,6 @@
 use super::{AppCommand, Purpose, State, export_zip, fire, open_file, save_to, shell};
 use bitmapfontcraft_core::settings::Preset;
+use craft::behavior::motion::MotionMode;
 use craft::egui::{Key, Modifiers, Vec2};
 use craft::ui::testing::Fixture;
 use craft::zip::{Archive, Limits};
@@ -12,7 +13,7 @@ const ABEEZEE: &[u8] = include_bytes!("../../core/tests/fonts/ABeeZee-Regular.tt
 fn fixture(state: &Rc<RefCell<State>>) -> Fixture {
     let shown = Rc::clone(state);
     let mut fixture = Fixture::new(move |ui| shell(ui, &mut shown.borrow_mut()));
-    fixture.window(Vec2::new(1440.0, 900.0)).settle();
+    fixture.motion(MotionMode::Off).window(Vec2::new(1440.0, 900.0)).settle();
     fixture
 }
 
@@ -73,19 +74,41 @@ fn a_typed_size_is_one_undoable_step() {
 }
 
 #[test]
-fn layers_are_added_picked_and_named_by_role() {
+fn layers_are_added_moved_and_named_by_role() {
     let (mut f, state) = app();
+    assert_eq!(state.borrow().layer, Some(0));
     click(&mut f, "New layer");
     assert_eq!(state.borrow().doc.settings().recipe.layers.len(), 2);
-    assert_eq!(state.borrow().layer, 1);
+    assert_eq!(state.borrow().layer, Some(1));
     click(&mut f, "Move down");
-    assert_eq!(state.borrow().layer, 0);
+    assert_eq!(state.borrow().layer, Some(0));
     assert!(shows(&f, "Layer 1"), "{:?}", texts(&f));
     click(&mut f, "Delete layer");
     assert_eq!(state.borrow().doc.settings().recipe.layers.len(), 1);
     fire(&mut state.borrow_mut(), AppCommand::Undo);
     f.settle();
     assert_eq!(state.borrow().doc.settings().recipe.layers.len(), 2);
+}
+
+#[test]
+fn a_layer_opens_under_its_band_and_hides_from_it() {
+    let (mut f, state) = app();
+    click(&mut f, "New layer");
+    assert_eq!(state.borrow().layer, Some(1));
+    click(&mut f, "Layer 1");
+    assert_eq!(state.borrow().layer, Some(0));
+    let mut band = f.by_label("Layer 1").unwrap();
+    band.rect.max.y = band.rect.min.y + 16.0;
+    f.click(&band).settle();
+    assert_eq!(state.borrow().layer, None);
+    assert!(f.by_label("Layer name").is_none(), "{:?}", texts(&f));
+    let before = state.borrow().doc.settings().recipe.layers.clone();
+    click(&mut f, "Visible");
+    assert!(!state.borrow().doc.settings().recipe.layers[1].visible);
+    assert!(state.borrow().doc.settings().recipe.layers[0].visible);
+    fire(&mut state.borrow_mut(), AppCommand::Undo);
+    f.settle();
+    assert_eq!(state.borrow().doc.settings().recipe.layers, before);
 }
 
 #[test]
