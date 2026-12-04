@@ -547,7 +547,8 @@ fn body(ui: &mut craft::egui::Ui, _cx: &mut BodyCx<'_>, s: &mut State) {
         }
         return;
     }
-    let revision = s.doc.revision();
+    // The pictures show what was baked: a column shown before the body may have changed the document since.
+    let revision = s.baked.revision;
     let room = ui.available_width() - 64.0;
     let points = ui.ctx().pixels_per_point();
     if ui.rect_contains_pointer(ui.max_rect()) {
