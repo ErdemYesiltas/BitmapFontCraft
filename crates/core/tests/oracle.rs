@@ -139,3 +139,50 @@ fn charsets_match_fontscraft() {
         }
     }
 }
+
+/// Each glyph sits where fontkit's outline box says: left edge, top against the baseline, size,
+/// also stretched by scaleX/scaleY.
+#[test]
+fn glyphs_sit_where_fontkit_puts_them() {
+    use bitmapfontcraft_core::generate::generate;
+    use bitmapfontcraft_core::settings::{Layer, Paint};
+    for (file, bytes) in FONTS {
+        let expected = &oracle("fontkit.json")[file];
+        let font = Font::load(file, bytes, 0).unwrap();
+        for (sx, sy) in [(1.0, 1.0), (1.5, 0.75)] {
+            let mut settings = BitmapSettings::default();
+            settings.recipe.font.size = 48.0;
+            settings.recipe.font.scale_x = sx;
+            settings.recipe.font.scale_y = sy;
+            settings.recipe.layers = vec![Layer { fill: Some(Paint::Color("#ffffff".into())), ..Layer::default() }];
+            settings.charset.separators = false;
+            settings.charset.locales = String::new();
+            let generated = generate(&font, &settings, &HashMap::new()).unwrap();
+            let s = 48.0 / expected["unitsPerEm"].as_f64().unwrap();
+            let base = (expected["ascent"].as_f64().unwrap() * s * sy + 0.5).floor();
+            assert_eq!(f64::from(generated.data.common.base), base);
+            for glyph in expected["glyphs"].as_array().unwrap() {
+                let cp = glyph["cp"].as_u64().unwrap() as u32;
+                let Some(bbox) = glyph["bbox"].as_array() else { continue };
+                let Some(c) = generated.data.chars.iter().find(|c| c.id == cp) else { continue };
+                let [x0, y0, x1, y1] = [0, 1, 2, 3].map(|i| bbox[i].as_f64().unwrap());
+                // The ink box sits inside the outline's pixel box; an edge pixel the outline barely
+                // touches (alpha <= 1) is not ink, so each side may come in by one pixel.
+                let inside = |ours: f64, theirs: f64, slack: f64, what: &str| {
+                    assert!((0.0..=slack).contains(&(ours - theirs)), "{file} U+{cp:04X} {sx}x{sy} {what}: {ours} vs {theirs}")
+                };
+                inside(f64::from(c.xoffset), (x0 * s * sx).floor(), 1.0, "xoffset");
+                inside(f64::from(c.yoffset), base - (y1 * s * sy).ceil(), 1.0, "yoffset");
+                inside(-f64::from(c.width), -((x1 * s * sx).ceil() - (x0 * s * sx).floor()), 2.0, "width");
+                inside(-f64::from(c.height), -((y1 * s * sy).ceil() - (y0 * s * sy).floor()), 2.0, "height");
+                let advance = (glyph["advance"].as_f64().unwrap() * s * sx + 0.5).floor();
+                assert_eq!(f64::from(c.xadvance), advance, "{file} U+{cp:04X} xadvance");
+            }
+            let pairs = expected["kerning"].as_array().unwrap();
+            for k in &generated.data.kernings {
+                let units = pairs.iter().find(|p| p[0] == k.first && p[1] == k.second).unwrap()[2].as_f64().unwrap();
+                assert_eq!(f64::from(k.amount), (units * s * sx + 0.5).floor(), "{file} kerning {} {}", k.first, k.second);
+            }
+        }
+    }
+}

@@ -112,11 +112,11 @@ pub fn generate(main: &Font, settings: &BitmapSettings, fonts: &HashMap<String, 
     };
     let mut readers: Vec<(&Font, Glyphs<'_>)> = Vec::new();
     for font in std::iter::once(main).chain(fonts.values()) {
-        if !readers.iter().any(|(known, _)| std::ptr::eq(*known, font)) {
+        if !readers.iter().any(|(known, _)| known.same_face(font)) {
             readers.push((font, font.glyphs().ok_or(GenerateError::Unreadable)?));
         }
     }
-    let glyphs_of = |font: &Font| readers.iter().find(|(known, _)| std::ptr::eq(*known, font)).map(|(_, glyphs)| glyphs);
+    let glyphs_of = |font: &Font| readers.iter().find(|(known, _)| known.same_face(font)).map(|(_, glyphs)| glyphs);
     // A space is always drawable, even when the font maps it to .notdef.
     let drawable = |code_point: u32| code_point == 0x20 || glyphs_of(font_of(code_point)).is_some_and(|glyphs| glyphs.has(code_point));
     let (code_points, missing): (Vec<u32>, Vec<u32>) = requested.iter().partition(|&&code_point| drawable(code_point));
@@ -204,7 +204,7 @@ pub fn generate(main: &Font, settings: &BitmapSettings, fonts: &HashMap<String, 
 
     let metrics = line_metrics(main, &recipe);
     // Kerning comes from the main typeface, so only pairs it draws itself.
-    let kernable: Vec<u32> = code_points.iter().copied().filter(|&code_point| std::ptr::eq(font_of(code_point), main)).collect();
+    let kernable: Vec<u32> = code_points.iter().copied().filter(|&code_point| font_of(code_point).same_face(main)).collect();
     let kerning_skipped = bake.kerning && kernable.len() > KERNING_LIMIT;
     let kernings = if bake.kerning && !kerning_skipped {
         kerning_pairs(main, &kernable)

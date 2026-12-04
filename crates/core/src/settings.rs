@@ -413,7 +413,7 @@ impl Check {
         self.ok((1..=MAX_LAYERS).contains(&layers.len()), || at.into());
         for (index, layer) in layers.iter().enumerate() {
             let at = format!("{at}[{index}]");
-            self.ok(layer.name.as_ref().is_none_or(|name| name.chars().count() <= 60), || format!("{at}.name"));
+            self.ok(layer.name.as_ref().is_none_or(|name| name.encode_utf16().count() <= 60), || format!("{at}.name"));
             if let Some(fill) = &layer.fill {
                 self.paint(fill, &format!("{at}.fill"));
             }
@@ -442,7 +442,7 @@ impl BitmapSettings {
     /// Checks every limit FontsCraft's schema puts on a document, so a file this writes opens there.
     pub fn validate(&self) -> Result<(), InvalidSetting> {
         let mut check = Check(None);
-        let len = self.name.chars().count();
+        let len = self.name.encode_utf16().count();
         check.ok((1..=120).contains(&len), || "name".into());
         let font = &self.recipe.font;
         check.range(font.size, 1.0, 1000.0, || "recipe.font.size".into());
@@ -454,8 +454,8 @@ impl BitmapSettings {
         check.ok(self.overrides.len() <= MAX_OVERRIDES, || "overrides".into());
         for (index, style) in self.overrides.iter().enumerate() {
             let at = format!("overrides[{index}]");
-            check.ok((1..=64).contains(&style.id.chars().count()), || format!("{at}.id"));
-            check.ok(style.name.as_ref().is_none_or(|name| name.chars().count() <= 60), || format!("{at}.name"));
+            check.ok((1..=64).contains(&style.id.encode_utf16().count()), || format!("{at}.id"));
+            check.ok(style.name.as_ref().is_none_or(|name| name.encode_utf16().count() <= 60), || format!("{at}.name"));
             check.ok(style.chars.encode_utf16().count() <= 4000, || format!("{at}.chars"));
             check.ok(style.font.as_ref().is_none_or(|font| font.encode_utf16().count() <= 400), || format!("{at}.font"));
             if let Some(layers) = &style.layers {

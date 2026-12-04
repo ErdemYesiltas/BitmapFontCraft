@@ -32,10 +32,12 @@ Every function is deterministic: no clock, no randomness, no file system.
 
 `oracle/run.mjs` runs FontsCraft's own code and libraries (from its `node_modules`, read only) and writes what the tests compare with:
 
-- fontkit's metrics, advances, outline bounds and kerning for two OFL test fonts (Abel: legacy `kern`, ABeeZee: GPOS); all 1,131 kerning pairs match;
+- fontkit's metrics, advances, outline bounds and kerning for two OFL test fonts (Abel: legacy `kern`, ABeeZee: GPOS); all 1,131 kerning pairs match, and every glyph lands where fontkit's outline box puts it, also stretched by scaleX/scaleY;
 - FontsCraft's `defaultSettings` and a sample with every optional field, both accepted by its zod schema, read and written back the same;
 - `resolveCharset` for three charsets, including every currency in every studio locale;
 - `crates/core/data/intl.tsv`, the `Intl` table the charset reads.
+
+WOFF is tested with a stored WOFF 1.0 the test builds; CFF (`.otf`), `.ttc` and WOFF2 were baked by hand with the `bake` example (STIX, Helvetica, Avenir Next, a craft-libs WOFF2 fixture).
 
 `node oracle/run.mjs check <file.bfcraft>` runs a document through FontsCraft's schema; the `documents_round_trip` test leaves one in `target/tmp/sample.bfcraft`.
 

@@ -29,8 +29,13 @@ expect_used = "deny"
 panic = "deny"
 
 # Glyph drawing is pixel loops; unoptimised, tests and the dev app crawl.
-[profile.dev.package."*"]
-opt-level = 2
-
-[profile.dev.package.bitmapfontcraft-core]
-opt-level = 2
+[profile.dev.package]
+bitmapfontcraft-core = { opt-level = 2 }
+tiny-skia = { opt-level = 2 }
+tiny-skia-path = { opt-level = 2 }
+skrifa = { opt-level = 2 }
+read-fonts = { opt-level = 2 }
+harfrust = { opt-level = 2 }
+wuff = { opt-level = 2 }
+brotli-decompressor = { opt-level = 2 }
+png = { opt-level = 2 }
