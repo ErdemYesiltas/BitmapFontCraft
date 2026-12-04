@@ -5,7 +5,7 @@ BitmapFontCraft turns a font into a bitmap font: pick a font, style it in layers
 | Crate | What it is |
 | --- | --- |
 | `crates/core` (`bitmapfontcraft-core`) | The model, no UI and no craft dependency, builds for `wasm32-unknown-unknown` |
-| `crates/app` | The editor on craft-ui (milestone 2, not written yet) |
+| `crates/app` (`bitmapfontcraft`) | The editor on craft-ui |
 
 ## Core
 
@@ -25,8 +25,36 @@ font bytes ─▶ Font ─▶ rasterize (layers, supersampled) ─▶ effects �
 | `generate` | All of the above into a `Generated` (BMFont data, straight RGBA pages, missing characters, fill) |
 | `bmfont`, `export` | BMFont XML and text writers, a reader for both, export file list with PNGs |
 | `document` | `.bfcraft` format 2 read and write, fonts embedded with SHA-256 |
+| `preview` | A sample text set with the generated font, the way an engine draws it |
 
 Every function is deterministic: no clock, no randomness, no file system.
+
+## App
+
+```text
+┌ options bar: Open · Save · Undo · Redo · Export ZIP          preview text · samples ┐
+│ Fonts            │ preview text                              │ Character          │
+│ Character Styles │ atlas page(s) with file name and size     │ Layers (+ editor)  │
+│                  │                                           │ Effects            │
+│                  │                                           │ Character Set      │
+│                  │                                           │ Export             │
+└ status: glyphs · pages · kerning pairs · fill · missing · time · messages · language ┘
+```
+
+| Part | How |
+| --- | --- |
+| Document | `doc.rs`: the added typefaces (kept for good, keyed `added:N`) and an undo history of `Snapshot { settings, main }` |
+| Editing | Each column edits a copy of the snapshot; a changed copy goes back through `validate()` as one step. Edits to one part within 600 ms merge; adding, deleting or moving a layer or style, and picking a typeface, are steps of their own |
+| Generating | Synchronously when the document's revision changes (release: ~30 ms for ASCII at 64 px) |
+| Files | Open fonts or a `.bfcraft` (Cmd+O, or drop them on the window), Save / Save As, Export ZIP (Cmd+E) with the description and PNG pages |
+| Words | `words.rs` (English) and `locales/tr/bitmapfontcraft.tsv`; most Turkish comes from FontsCraft's `tr.json`. The interface language and recent files are in the app's settings |
+| Tests | `doc.rs`, `history.rs`, `prefs.rs`, `words.rs` unit tests; `screen.rs` drives the shell headless (`craft::ui::testing::Fixture`) |
+
+Not in the app yet: installed system fonts (only added files), a colour picker (colours are a swatch and hex digits), dragging layers and gradient stops (buttons instead), clicking glyphs in the atlas to add them to a style, zoom and the backdrop choice.
+
+```sh
+CRAFT_I18N_DIR=<craft-i18n checkout> cargo run -p bitmapfontcraft -- [font or .bfcraft files]
+```
 
 ## Checked against FontsCraft
 

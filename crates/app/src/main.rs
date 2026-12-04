@@ -455,7 +455,8 @@ fn toolbar(ui: &mut craft::egui::Ui, s: &mut State) {
     let has_font = s.doc.main_font().is_some();
     let can_export = generated(s).is_some();
     let mut sample = String::new();
-    let samples: Vec<Entry<String>> = SAMPLES.iter().map(|text| Entry::new((*text).to_owned(), (*text).to_owned())).collect();
+    let mut samples = vec![Entry::new(String::new(), w.samples.clone())];
+    samples.extend(SAMPLES.iter().map(|text| Entry::new((*text).to_owned(), (*text).to_owned())));
     let mut export = false;
     let _ = Bar::new("Tools", BarKind::Options)
         .trailing(|ui, _| {
