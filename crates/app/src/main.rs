@@ -449,6 +449,10 @@ fn shell(ui: &mut craft::egui::Ui, state: &mut State) {
         .body_label("Preview")
         .body(|ui, cx, s: &mut State| body(ui, cx, s))
         .show(ui, state);
+    let stale = state.baked.revision != Some(state.doc.revision()) || state.baked.text.as_ref().is_none_or(|(text, _)| *text != state.preview_text);
+    if stale {
+        ui.ctx().request_repaint();
+    }
 }
 
 fn toolbar(ui: &mut craft::egui::Ui, s: &mut State) {

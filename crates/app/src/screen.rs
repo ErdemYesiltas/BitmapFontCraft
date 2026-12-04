@@ -75,6 +75,18 @@ fn a_typed_size_is_one_undoable_step() {
 }
 
 #[test]
+fn an_edit_asks_for_the_frame_that_shows_it() {
+    let (mut f, state) = app();
+    f.window(Vec2::new(1440.0, 2400.0)).settle();
+    let kerning = f.by_label("Kerning").unwrap();
+    f.press(&kerning).release(&kerning);
+    assert!(!state.borrow().doc.settings().bake.kerning);
+    assert_eq!(f.repaint_delay(), Some(std::time::Duration::ZERO));
+    f.frame(Vec::new());
+    assert!(shows(&f, "0 kerning pairs"), "{:?}", texts(&f));
+}
+
+#[test]
 fn layers_are_added_moved_and_named_by_role() {
     let (mut f, state) = app();
     assert_eq!(state.borrow().layer, Some(0));
