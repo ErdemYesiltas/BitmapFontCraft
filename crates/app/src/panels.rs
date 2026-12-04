@@ -17,9 +17,9 @@ use craft::theme::{Rgba, Srgba};
 use craft::ui::buttons::{Button, IconButton};
 use craft::ui::choice::{Checkbox, Segmented, Swatch};
 use craft::ui::contract::{
-    Bind, Entry, Gap, LeastWidth, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing,
+    Bind, Entry, Gap, LeastWidth, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, WrapWidth,
 };
-use craft::ui::display::{Elide, Shade, Text};
+use craft::ui::display::{Shade, Text};
 use craft::ui::form::Field;
 use craft::ui::layout_components::{Row as Line, Stack};
 use craft::ui::list::{List, ListRow};
@@ -88,21 +88,25 @@ fn caption(ui: &mut Ui, label: impl Into<Label>) {
 }
 
 fn hint(ui: &mut Ui, label: impl Into<Label>) {
-    Text::new(label).shade(Shade::Muted).elide(Elide::End).sizing(Sizing::FillWidth).show(ui);
+    Text::new(label).shade(Shade::Muted).sizing(Sizing::FillWidth).show(ui);
 }
 
 pub fn fonts_column(ui: &mut Ui, s: &mut State) {
     let w = Env::of(ui).words::<Words>();
     let mut next = s.doc.snapshot().clone();
     let mut picked = None;
-    Stack::new().width(LeastWidth::DockColumn).sizing(Sizing::FillHeight).pad(Pad::Tight).gap(Gap::Stack).scroll(Scroll::vertical()).show(
-        ui,
-        |ui, _| {
+    Stack::new()
+        .width(LeastWidth::DockColumn)
+        .wrap_width(WrapWidth::Column)
+        .sizing(Sizing::FillHeight)
+        .pad(Pad::Tight)
+        .gap(Gap::Stack)
+        .scroll(Scroll::vertical())
+        .show(ui, |ui, _| {
             Section::new(w.fonts.clone()).show(ui, |ui, _| Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| picked = fonts(ui, s, &w)));
             Section::new(w.char_styles.clone())
                 .show(ui, |ui, _| Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| styles(ui, s, &mut next, &w)));
-        },
-    );
+        });
     if next != *s.doc.snapshot() {
         s.change(next);
     }
@@ -270,9 +274,14 @@ fn styles(ui: &mut Ui, s: &mut State, next: &mut Snapshot, w: &Words) {
 pub fn properties(ui: &mut Ui, s: &mut State) {
     let w = Env::of(ui).words::<Words>();
     let mut next = s.doc.snapshot().clone();
-    Stack::new().width(LeastWidth::DockColumn).sizing(Sizing::FillHeight).pad(Pad::Tight).gap(Gap::Stack).scroll(Scroll::vertical()).show(
-        ui,
-        |ui, _| {
+    Stack::new()
+        .width(LeastWidth::DockColumn)
+        .wrap_width(WrapWidth::Column)
+        .sizing(Sizing::FillHeight)
+        .pad(Pad::Tight)
+        .gap(Gap::Stack)
+        .scroll(Scroll::vertical())
+        .show(ui, |ui, _| {
             Section::new(w.character.clone())
                 .show(ui, |ui, _| Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| character(ui, &mut next.settings.recipe, &w)));
             Section::new(w.layers.clone())
@@ -284,8 +293,7 @@ pub fn properties(ui: &mut Ui, s: &mut State) {
                 .show(ui, |ui, _| Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| charset(ui, s, &mut next.settings.charset, &w)));
             Section::new(w.export.clone())
                 .show(ui, |ui, _| Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| export(ui, s, &mut next.settings, &w)));
-        },
-    );
+        });
     if next != *s.doc.snapshot() {
         s.change(next);
     }
