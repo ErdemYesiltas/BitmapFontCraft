@@ -71,6 +71,8 @@ craft::ui::words! {
         paint_kind: "paint.kind" = "Fill with";
         paint_none: "paint.none" = "None";
         color: "paint.color" = "Color";
+        fill_color: "paint.fillColor" = "Fill color";
+        stroke_color: "paint.strokeColor" = "Stroke color";
         gradient: "paint.gradient" = "Gradient";
         stops: "paint.stops" = "Stops";
         stop_add: "paint.addStop" = "Add stop";

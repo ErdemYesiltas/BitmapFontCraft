@@ -11,7 +11,7 @@ workspace = true
 
 [dependencies]
 bitmapfontcraft-core = { workspace = true }
-craft = { workspace = true, features = ["ui", "ui-app", "dialogs", "settings", "keymap", "menu", "zip"] }
+craft = { workspace = true, features = ["ui", "ui-app", "dialogs", "settings", "keymap", "menu", "zip", "color-ui"] }
 serde = { workspace = true }
 raw-window-handle = "0.6.2"
 

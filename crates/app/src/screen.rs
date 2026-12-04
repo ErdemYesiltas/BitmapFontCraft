@@ -1,5 +1,5 @@
 use super::{AppCommand, Purpose, State, export_zip, fire, open_file, save_to, shell};
-use bitmapfontcraft_core::settings::Preset;
+use bitmapfontcraft_core::settings::{Paint, Preset};
 use craft::behavior::motion::MotionMode;
 use craft::egui::{Key, Modifiers, Vec2};
 use craft::ui::testing::Fixture;
@@ -109,6 +109,19 @@ fn a_layer_opens_under_its_band_and_hides_from_it() {
     fire(&mut state.borrow_mut(), AppCommand::Undo);
     f.settle();
     assert_eq!(state.borrow().doc.settings().recipe.layers, before);
+}
+
+#[test]
+fn a_colour_well_opens_a_picker_that_edits_the_fill() {
+    let (mut f, state) = app();
+    let before = state.borrow().doc.settings().recipe.layers[0].fill.clone();
+    click(&mut f, "Fill color");
+    assert!(f.by_label("Saturation and brightness").is_some(), "{:?}", texts(&f));
+    type_into(&mut f, "Hex color", "FF0000");
+    assert_eq!(state.borrow().doc.settings().recipe.layers[0].fill, Some(Paint::Color("#ff0000".into())));
+    fire(&mut state.borrow_mut(), AppCommand::Undo);
+    f.settle();
+    assert_eq!(state.borrow().doc.settings().recipe.layers[0].fill, before);
 }
 
 #[test]

@@ -12,10 +12,11 @@ use bitmapfontcraft_core::settings::{
     MAX_STOPS, Override, PAGE_SIZES, Paint, Preset, Recipe, SUPERSAMPLES, Shadow, Stroke, StrokeAlign, layer_role,
 };
 use craft::behavior::{IconId, Selection, keyed};
+use craft::color_ui::ui::{ColorPopover, PickedColor};
 use craft::theme::variant::Tone;
 use craft::theme::{Rgba, Srgba};
 use craft::ui::buttons::{Button, IconButton};
-use craft::ui::choice::{Checkbox, Segmented, Swatch};
+use craft::ui::choice::{Checkbox, Segmented};
 use craft::ui::contract::{
     Bind, Entry, Gap, LabelScheme, LeastWidth, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing,
     WrapWidth,
@@ -64,16 +65,21 @@ fn whole(ui: &mut Ui, label: impl Into<Label>, value: &mut u32, range: RangeIncl
     *value = shown.round() as u32;
 }
 
-/// A `#rrggbb[aa]` colour as a swatch and its hex digits.
+/// A `#rrggbb[aa]` colour as a well that opens a colour picker, and its hex digits.
 fn color(ui: &mut Ui, label: impl Into<Label>, value: &mut String, alpha: bool) {
     let label = label.into();
-    let mut rgba = Rgba::from_hex(value).unwrap_or(Rgba::rgb(0, 0, 0));
+    let before = Rgba::from_hex(value).unwrap_or(Rgba::rgb(0, 0, 0));
+    let mut rgba = before;
+    let mut picked = PickedColor::rgb(Srgba::from(before));
     Field::new(label.clone()).show(ui, |ui, _| {
         Line::new().gap(Gap::Row).show(ui, |ui, _| {
-            Swatch::new(label.clone(), Srgba::from(rgba)).show(ui);
+            let _ = ColorPopover::new(label.clone(), Bind::bound(&mut picked)).show(ui);
             TextField::hex(label.clone(), Bind::bound(&mut rgba)).alpha(alpha).show(ui);
         });
     });
+    if picked.color != Srgba::from(before) {
+        rgba = Rgba::from(picked.color);
+    }
     let hex = if alpha { rgba.to_hex() } else { Rgba::rgb(rgba.0[0], rgba.0[1], rgba.0[2]).to_hex() };
     if Rgba::from_hex(value) != Rgba::from_hex(&hex) {
         *value = hex;
@@ -466,7 +472,7 @@ fn layer_editor(ui: &mut Ui, layer: &mut Layer, name: &str, index: usize, count:
         }
 
         caption(ui, w.fill.clone());
-        ui.push_id("fill", |ui| paint(ui, &mut layer.fill, true, w));
+        ui.push_id("fill", |ui| paint(ui, &mut layer.fill, true, w.fill_color.clone(), w));
 
         let mut stroked = layer.stroke.is_some();
         check(ui, w.stroke.clone(), &mut stroked);
@@ -484,7 +490,7 @@ fn layer_editor(ui: &mut Ui, layer: &mut Layer, name: &str, index: usize, count:
                 Segmented::new(w.align.clone(), Bind::bound(&mut stroke.align), &aligns).show(ui);
             });
             let mut stroke_paint = Some(stroke.paint.clone());
-            ui.push_id("stroke", |ui| paint(ui, &mut stroke_paint, false, w));
+            ui.push_id("stroke", |ui| paint(ui, &mut stroke_paint, false, w.stroke_color.clone(), w));
             if let Some(next) = stroke_paint {
                 stroke.paint = next;
             }
@@ -527,7 +533,7 @@ fn first_color(paint: &Paint) -> String {
 }
 
 /// None, a colour, or a linear gradient with its stops.
-fn paint(ui: &mut Ui, value: &mut Option<Paint>, allow_none: bool, w: &Words) {
+fn paint(ui: &mut Ui, value: &mut Option<Paint>, allow_none: bool, label: Label, w: &Words) {
     let kind = match value {
         None => PaintKind::None,
         Some(Paint::Color(_)) => PaintKind::Color,
@@ -554,7 +560,7 @@ fn paint(ui: &mut Ui, value: &mut Option<Paint>, allow_none: bool, w: &Words) {
     }
     match value {
         None => {}
-        Some(Paint::Color(c)) => color(ui, w.color.clone(), c, true),
+        Some(Paint::Color(c)) => color(ui, label, c, true),
         Some(Paint::Gradient(gradient)) => gradient_editor(ui, gradient, w),
     }
 }
