@@ -16,4 +16,12 @@ pub enum AppCommand {
     Undo,
     #[command(label = "Redo", default = "Cmd+Shift+Z")]
     Redo,
+    #[command(label = "Zoom In", icon = "zoom_in", default = "Cmd+=", default = "Cmd++")]
+    ZoomIn,
+    #[command(label = "Zoom Out", icon = "zoom_out", default = "Cmd+-")]
+    ZoomOut,
+    #[command(label = "Fit on Screen", default = "Cmd+0")]
+    ZoomFit,
+    #[command(label = "Actual Pixels", default = "Cmd+1")]
+    ZoomActual,
 }

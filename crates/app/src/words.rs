@@ -12,6 +12,8 @@ craft::ui::words! {
         preview_text: "preview.text" = "Text";
         samples: "preview.samples" = "Samples";
         preview: "panel.preview" = "Preview";
+        zoom: "preview.zoom" = "Zoom";
+        zoom_fit: "preview.zoomFit" = "Fit";
         properties: "panel.properties" = "Properties";
         empty_title: "empty.title" = "Choose a font";
         empty_body: "empty.body" = "Open a font file, style its layers, and export a bitmap font.";

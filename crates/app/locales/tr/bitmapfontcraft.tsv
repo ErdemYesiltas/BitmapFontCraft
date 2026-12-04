@@ -12,6 +12,12 @@
 	Text	Metin
 	Samples	Örnekler
 	Preview	Önizleme
+	Zoom	Yakınlaştırma
+	Fit	Sığdır
+	Zoom In	Yakınlaştır
+	Zoom Out	Uzaklaştır
+	Fit on Screen	Ekrana Sığdır
+	Actual Pixels	Gerçek Pikseller
 	Properties	Özellikler
 	Choose a font	Bir font seç
 	Open a font file, style its layers, and export a bitmap font.	Bir font dosyası aç, katmanlarını biçimlendir ve bitmap font olarak dışa aktar.

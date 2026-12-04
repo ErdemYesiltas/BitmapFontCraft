@@ -212,3 +212,41 @@ fn a_saved_document_opens_as_it_was() {
     assert_eq!(reopened.doc.main_font().map(|font| font.postscript_name.as_str()), Some("Abel-Regular"));
     assert_eq!(reopened.doc.path.as_deref(), Some(path.as_path()));
 }
+
+#[test]
+fn the_preview_zooms_in_and_out_and_fits() {
+    let (mut f, state) = app();
+    let fitted = state.borrow().fitted;
+    let fit_width = f.by_label("font.png").unwrap().rect.width();
+    assert!(fit_width > 500.0, "a fitted page takes the body's width: {fit_width}");
+    let zoom_by = |f: &mut Fixture, command: AppCommand| {
+        fire(&mut state.borrow_mut(), command);
+        f.settle();
+    };
+    zoom_by(&mut f, AppCommand::ZoomIn);
+    let zoom = state.borrow().zoom.unwrap();
+    assert!(zoom > fitted, "{zoom} after {fitted}");
+    assert!(shows(&f, &format!("{:.0}%", zoom * 100.0)), "{:?}", texts(&f));
+    zoom_by(&mut f, AppCommand::ZoomIn);
+    assert!(f.by_label("font.png").unwrap().rect.width() > fit_width * 1.3);
+    zoom_by(&mut f, AppCommand::ZoomActual);
+    assert_eq!(state.borrow().zoom, Some(1.0));
+    zoom_by(&mut f, AppCommand::ZoomOut);
+    assert_eq!(state.borrow().zoom, Some(0.67));
+    click(&mut f, "Fit");
+    assert_eq!(state.borrow().zoom, None);
+    assert!((f.by_label("font.png").unwrap().rect.width() - fit_width).abs() < 1.0);
+}
+
+#[test]
+fn a_zoomed_page_keeps_crisp_texels_and_averages_when_reduced() {
+    use bitmapfontcraft_core::image::Page;
+    let page = Page { width: 2, height: 1, rgba: vec![255, 0, 0, 255, 0, 0, 255, 255] };
+    let big = super::scaled(&page, 2.0);
+    assert_eq!(big.size, [4, 2]);
+    assert_eq!(big.pixels[1].r(), 255);
+    assert_eq!(big.pixels[2].b(), 255);
+    let small = super::scaled(&page, 0.5);
+    assert_eq!(small.size, [1, 1]);
+    assert_eq!((small.pixels[0].r(), small.pixels[0].b()), (127, 127));
+}

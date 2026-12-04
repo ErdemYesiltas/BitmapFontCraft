@@ -3,16 +3,16 @@
 BitmapFontCraft turns a font into a bitmap font. Add a font, style its glyphs in layers, pick the characters you need, and export a BMFont description (XML or text) with its PNG pages, ready for any game engine that reads BMFont.
 
 ```text
-┌ Open · Save · Undo · Redo · Export ZIP                       preview text · samples ┐
+┌ Open · Save · Undo · Redo · Export ZIP          preview text · samples · language ┐
 │ Fonts            │ your text, set with the font                │ Character          │
 │ Character Styles │ the atlas page(s), file name and size       │ Layers             │
 │                  │                                             │ Effects            │
 │                  │                                             │ Character Set      │
 │                  │                                             │ Export             │
-└ glyphs · pages · kerning pairs · fill · missing characters · generation time       ┘
+└ glyphs · pages · kerning pairs · fill · missing · generation time     − 100% + Fit ┘
 ```
 
-Every change regenerates the atlas and the preview at once.
+Every change regenerates the atlas and the preview at once. The preview fits the window, or zooms from 10% to 1600% with the status bar, the shortcuts below, or Cmd+scroll and pinch; enlarged texels stay crisp squares.
 
 ## Features
 
@@ -38,7 +38,7 @@ Every change regenerates the atlas and the preview at once.
 - **Export**: a ZIP with the BMFont XML or text file and its PNG pages.
 - **Documents**: `.bfcraft` files keep the settings together with the font files they use, so a document opens the same on any machine.
 - **Undo and redo**: every edit is a step; quick edits to the same part merge into one.
-- **Languages**: English and Turkish, following the system or picked in the status bar.
+- **Languages**: English and Turkish, following the system or picked in the toolbar.
 
 | Shortcut | Does |
 | --- | --- |
@@ -46,6 +46,8 @@ Every change regenerates the atlas and the preview at once.
 | Cmd+S / Cmd+Shift+S | Save / Save As |
 | Cmd+E | Export ZIP |
 | Cmd+Z / Cmd+Shift+Z | Undo / Redo |
+| Cmd+= / Cmd+- | Zoom the preview in / out |
+| Cmd+0 / Cmd+1 | Fit the preview / show it at actual pixels |
 
 ## Build and run
 

@@ -27,6 +27,7 @@ use craft::ui::layout_components::Stack;
 use craft::ui::list::ThumbAspect;
 use craft::ui::notices::{Notice, NoticeAction, NoticeIcon, NoticeLayout};
 use craft::ui::pickers::Select;
+use craft::ui::primitives::Revision;
 use craft::ui::runtime::env::{Env, Label, RootEnv, WindowKey};
 use craft::ui::runtime::frame::{FrameInput, FrameOutput};
 use craft::ui::shell::app::{AppSpec, ShellApp, run};
@@ -102,6 +103,10 @@ pub struct State {
     style: Option<String>,
     fonts_query: String,
     baked: Baked,
+    /// The preview's scale, one texel to `zoom` device pixels; `None` fits the pictures to the body's width.
+    zoom: Option<f32>,
+    /// The scale the fitted preview shows at, where zooming from a fitted preview starts.
+    fitted: f32,
     message: Option<Message>,
     ask: Option<Purpose>,
     pick: Option<(PickId, Purpose)>,
@@ -122,6 +127,8 @@ impl Default for State {
             style: None,
             fonts_query: String::new(),
             baked: Baked::default(),
+            zoom: None,
+            fitted: 1.0,
             message: None,
             ask: None,
             pick: None,
@@ -340,6 +347,16 @@ fn fire(s: &mut State, command: AppCommand) {
         }
         AppCommand::Undo => s.doc.undo(),
         AppCommand::Redo => s.doc.redo(),
+        AppCommand::ZoomIn => {
+            let now = s.zoom.unwrap_or(s.fitted);
+            s.zoom = Some(ZOOMS.iter().copied().find(|z| *z > now * 1.01).unwrap_or(MAX_ZOOM));
+        }
+        AppCommand::ZoomOut => {
+            let now = s.zoom.unwrap_or(s.fitted);
+            s.zoom = Some(ZOOMS.iter().rev().copied().find(|z| *z < now / 1.01).unwrap_or(MIN_ZOOM));
+        }
+        AppCommand::ZoomFit => s.zoom = None,
+        AppCommand::ZoomActual => s.zoom = Some(1.0),
     }
 }
 
@@ -500,6 +517,12 @@ fn error_text(w: &Words, error: GenerateError) -> Label {
     }
 }
 
+const ZOOMS: [f32; 13] = [0.25, 0.33, 0.5, 0.67, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0];
+const MIN_ZOOM: f32 = 0.1;
+const MAX_ZOOM: f32 = 16.0;
+/// The longest side, in texels, of a zoomed picture.
+const MAX_SIDE: usize = 8192;
+
 fn hash_key(value: &impl std::hash::Hash) -> u64 {
     use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
     BuildHasherDefault::<DefaultHasher>::default().hash_one(value)
@@ -527,82 +550,157 @@ fn body(ui: &mut craft::egui::Ui, _cx: &mut BodyCx<'_>, s: &mut State) {
     let revision = s.doc.revision();
     let room = ui.available_width() - 64.0;
     let points = ui.ctx().pixels_per_point();
-    let extent = |page: &Page| if page.width as f32 / points > room { PictureSize::Fill } else { PictureSize::DevicePixels };
-    Stack::new().fill().pad(Pad::Page).gap(Gap::Section).scroll(Scroll::vertical()).show(ui, |ui, _| match &s.baked.result {
-        Some(Err(error)) => {
-            Notice::new(Tone::Bad, error_text(&w, *error)).layout(NoticeLayout::Centred).show(ui);
+    if ui.rect_contains_pointer(ui.max_rect()) {
+        let pinch = ui.input(|input| input.zoom_delta());
+        if pinch != 1.0 {
+            s.zoom = Some((s.zoom.unwrap_or(s.fitted) * pinch).clamp(MIN_ZOOM, MAX_ZOOM));
         }
-        Some(Ok(generated)) => {
-            if let Some((text, Some(page))) = &s.baked.text {
-                Stack::new().fill_width().gap(Gap::Row).show(ui, |ui, _| {
-                    panels::caption(ui, w.preview.clone());
-                    let image = || color_image(page);
-                    Picture::new(w.preview.clone(), hash_key(&(revision, "text", text)), &image)
-                        .aspect(ThumbAspect::from_ratio(page.width as f32 / page.height.max(1) as f32))
-                        .extent(extent(page))
-                        .checker(false)
-                        .show(ui);
-                });
+    }
+    if let Some(Ok(generated)) = &s.baked.result {
+        let widest =
+            generated.pages.iter().chain(s.baked.text.as_ref().and_then(|(_, page)| page.as_ref())).map(|page| page.width).max().unwrap_or(1);
+        s.fitted = (room * points / widest.max(1) as f32).min(1.0);
+    }
+    let zoom = s.zoom;
+    let extent = |page: &Page| match zoom {
+        None if page.width as f32 / points > room => PictureSize::Fill,
+        _ => PictureSize::DevicePixels,
+    };
+    let picture_revision = |page: &Page, what: &str| Revision::new(hash_key(&(revision, what, zoom.map(f32::to_bits), page.width, page.height)));
+    let column = || if zoom.is_none() { Stack::new().fill_width().gap(Gap::Row) } else { Stack::new().gap(Gap::Row) };
+    let image = |page: &Page| match zoom {
+        Some(zoom) => scaled(page, zoom),
+        None => color_image(page),
+    };
+    Stack::new().fill().pad(Pad::Page).gap(Gap::Section).scroll(if zoom.is_some() { Scroll::both() } else { Scroll::vertical() }).show(
+        ui,
+        |ui, _| match &s.baked.result {
+            Some(Err(error)) => {
+                Notice::new(Tone::Bad, error_text(&w, *error)).layout(NoticeLayout::Centred).show(ui);
             }
-            for (index, page) in generated.pages.iter().enumerate() {
-                let file = generated.data.pages.get(index).map(|f| f.file.clone()).unwrap_or_default();
-                let (width, height) = (page.width.to_string(), page.height.to_string());
-                Stack::new().fill_width().gap(Gap::Row).show(ui, |ui, _| {
-                    Text::new(w.page_caption.fill(&[("file", &file), ("width", &width), ("height", &height)])).shade(Shade::Muted).show(ui);
-                    let image = || color_image(page);
-                    Picture::new(file.clone(), hash_key(&(revision, "page", index)), &image)
-                        .aspect(ThumbAspect::from_ratio(page.width as f32 / page.height.max(1) as f32))
-                        .extent(extent(page))
-                        .show(ui);
-                });
+            Some(Ok(generated)) => {
+                if let Some((text, Some(page))) = &s.baked.text {
+                    column().show(ui, |ui, _| {
+                        panels::caption(ui, w.preview.clone());
+                        let made = || image(page);
+                        Picture::new(w.preview.clone(), hash_key(&"text"), &made)
+                            .revision(picture_revision(page, text))
+                            .aspect(ThumbAspect::from_ratio(page.width as f32 / page.height.max(1) as f32))
+                            .extent(extent(page))
+                            .checker(false)
+                            .show(ui);
+                    });
+                }
+                for (index, page) in generated.pages.iter().enumerate() {
+                    let file = generated.data.pages.get(index).map(|f| f.file.clone()).unwrap_or_default();
+                    let (width, height) = (page.width.to_string(), page.height.to_string());
+                    column().show(ui, |ui, _| {
+                        Text::new(w.page_caption.fill(&[("file", &file), ("width", &width), ("height", &height)])).shade(Shade::Muted).show(ui);
+                        let made = || image(page);
+                        Picture::new(file.clone(), hash_key(&("page", index)), &made)
+                            .revision(picture_revision(page, "page"))
+                            .aspect(ThumbAspect::from_ratio(page.width as f32 / page.height.max(1) as f32))
+                            .extent(extent(page))
+                            .show(ui);
+                    });
+                }
             }
+            None => {}
+        },
+    );
+}
+
+/// `page` at `zoom` device pixels a texel: whole texels as crisp squares when enlarged, each target pixel the average
+/// of the texels under it when reduced. The longest side stays within `MAX_SIDE`.
+fn scaled(page: &Page, zoom: f32) -> craft::egui::ColorImage {
+    let (w, h) = (page.width as usize, page.height as usize);
+    let zoom = zoom.min(MAX_SIDE as f32 / w.max(h).max(1) as f32);
+    let (tw, th) = (((w as f32 * zoom).round() as usize).max(1), ((h as f32 * zoom).round() as usize).max(1));
+    let mut rgba = vec![0u8; tw * th * 4];
+    for ty in 0..th {
+        let (y0, y1) = (ty * h / th, ((ty + 1) * h).div_ceil(th).max(ty * h / th + 1));
+        for tx in 0..tw {
+            let (x0, x1) = (tx * w / tw, ((tx + 1) * w).div_ceil(tw).max(tx * w / tw + 1));
+            let mut sum = [0u32; 4];
+            for y in y0..y1.min(h) {
+                for x in x0..x1.min(w) {
+                    let at = (y * w + x) * 4;
+                    let alpha = u32::from(page.rgba[at + 3]);
+                    for c in 0..3 {
+                        sum[c] += u32::from(page.rgba[at + c]) * alpha;
+                    }
+                    sum[3] += alpha;
+                }
+            }
+            let count = ((y1.min(h) - y0) * (x1.min(w) - x0)) as u32;
+            let at = (ty * tw + tx) * 4;
+            for c in 0..3 {
+                rgba[at + c] = sum[c].checked_div(sum[3]).unwrap_or(0) as u8;
+            }
+            rgba[at + 3] = sum[3].checked_div(count).unwrap_or(0) as u8;
         }
-        None => {}
-    });
+    }
+    craft::egui::ColorImage::from_rgba_unmultiplied([tw, th], &rgba)
 }
 
 fn status_bar(ui: &mut craft::egui::Ui, s: &mut State) {
     let env = Env::of(ui);
     let w = env.words::<Words>();
     let count = |n: usize| (n as u64, env.format().integer(n as u64));
-    let _ = Bar::new("Status", BarKind::Status).show(ui, |ui, _| {
-        if let Some(Ok(generated)) = &s.baked.result {
-            let (n, shown) = count(generated.data.chars.len());
-            Text::new(w.glyphs.text(n, &shown)).show(ui);
-            Divider::vertical().show(ui);
-            let (n, shown) = count(generated.pages.len());
-            let size = format!("{}×{}", generated.data.common.scale_w, generated.data.common.scale_h);
-            Text::new(format!("{} · {size}", w.pages.text(n, &shown))).show(ui);
-            Divider::vertical().show(ui);
-            let (n, shown) = count(generated.data.kernings.len());
-            Text::new(w.kerning_pairs.text(n, &shown)).show(ui);
-            Divider::vertical().show(ui);
-            Text::new(w.fill_share.fill(&[("percent", &format!("{:.0}", generated.fill * 100.0))])).show(ui);
-            if !generated.missing.is_empty() {
-                Divider::vertical().show(ui);
-                let (n, shown) = count(generated.missing.len());
-                Text::new(w.missing.text(n, &shown)).tone(Tone::Warn).show(ui);
+    let has_preview = matches!(s.baked.result, Some(Ok(_)));
+    let shown_zoom = format!("{:.0}%", s.zoom.unwrap_or(s.fitted) * 100.0);
+    let fitted = s.zoom.is_none();
+    let mut fit = false;
+    let _ = Bar::new("Status", BarKind::Status)
+        .trailing(|ui, _| {
+            if has_preview {
+                IconButton::command(IconId::new("zoom_out"), AppCommand::ZoomOut).show(ui);
+                Text::new(shown_zoom.clone()).show(ui);
+                IconButton::command(IconId::new("zoom_in"), AppCommand::ZoomIn).show(ui);
+                fit = Button::new(w.zoom_fit.clone()).enabled(!fitted).show(ui).clicked();
             }
-            Divider::vertical().show(ui);
-            Text::new(w.generated_in.fill(&[("ms", &format!("{:.0}", s.baked.ms))])).shade(Shade::Muted).show(ui);
-        }
-        if s.doc.unsaved() && s.doc.main_font().is_some() {
-            Divider::vertical().show(ui);
-            Text::new(w.unsaved.clone()).tone(Tone::Warn).show(ui);
-        }
-        if let Some(message) = &s.message {
-            Divider::vertical().show(ui);
-            let (text, tone) = match message {
-                Message::Saved(file) => (w.saved.fill(&[("file", file)]), Tone::Neutral),
-                Message::Exported(file) => (w.exported.fill(&[("file", file)]), Tone::Neutral),
-                Message::Large => (w.large_document.as_str().to_owned(), Tone::Warn),
-                Message::Failed(Failure::Open(file, reason)) => (w.error_open.fill(&[("file", file), ("reason", reason)]), Tone::Bad),
-                Message::Failed(Failure::Save(reason)) => (w.error_save.fill(&[("reason", reason)]), Tone::Bad),
-                Message::Failed(Failure::Export(reason)) => (w.error_export.fill(&[("reason", reason)]), Tone::Bad),
-            };
-            Text::new(text).tone(tone).show(ui);
-        }
-    });
+        })
+        .show(ui, |ui, _| {
+            if let Some(Ok(generated)) = &s.baked.result {
+                let (n, shown) = count(generated.data.chars.len());
+                Text::new(w.glyphs.text(n, &shown)).show(ui);
+                Divider::vertical().show(ui);
+                let (n, shown) = count(generated.pages.len());
+                let size = format!("{}×{}", generated.data.common.scale_w, generated.data.common.scale_h);
+                Text::new(format!("{} · {size}", w.pages.text(n, &shown))).show(ui);
+                Divider::vertical().show(ui);
+                let (n, shown) = count(generated.data.kernings.len());
+                Text::new(w.kerning_pairs.text(n, &shown)).show(ui);
+                Divider::vertical().show(ui);
+                Text::new(w.fill_share.fill(&[("percent", &format!("{:.0}", generated.fill * 100.0))])).show(ui);
+                if !generated.missing.is_empty() {
+                    Divider::vertical().show(ui);
+                    let (n, shown) = count(generated.missing.len());
+                    Text::new(w.missing.text(n, &shown)).tone(Tone::Warn).show(ui);
+                }
+                Divider::vertical().show(ui);
+                Text::new(w.generated_in.fill(&[("ms", &format!("{:.0}", s.baked.ms))])).shade(Shade::Muted).show(ui);
+            }
+            if s.doc.unsaved() && s.doc.main_font().is_some() {
+                Divider::vertical().show(ui);
+                Text::new(w.unsaved.clone()).tone(Tone::Warn).show(ui);
+            }
+            if let Some(message) = &s.message {
+                Divider::vertical().show(ui);
+                let (text, tone) = match message {
+                    Message::Saved(file) => (w.saved.fill(&[("file", file)]), Tone::Neutral),
+                    Message::Exported(file) => (w.exported.fill(&[("file", file)]), Tone::Neutral),
+                    Message::Large => (w.large_document.as_str().to_owned(), Tone::Warn),
+                    Message::Failed(Failure::Open(file, reason)) => (w.error_open.fill(&[("file", file), ("reason", reason)]), Tone::Bad),
+                    Message::Failed(Failure::Save(reason)) => (w.error_save.fill(&[("reason", reason)]), Tone::Bad),
+                    Message::Failed(Failure::Export(reason)) => (w.error_export.fill(&[("reason", reason)]), Tone::Bad),
+                };
+                Text::new(text).tone(tone).show(ui);
+            }
+        });
+    if fit {
+        fire(s, AppCommand::ZoomFit);
+    }
 }
 
 fn main() {
