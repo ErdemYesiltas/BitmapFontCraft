@@ -1,0 +1,275 @@
+{
+ "default": {
+  "name": "font",
+  "overrides": [],
+  "recipe": {
+   "font": {
+    "size": 64,
+    "scaleX": 1,
+    "scaleY": 1,
+    "letterSpacing": 0,
+    "lineSpacing": 1
+   },
+   "layers": [
+    {
+     "visible": true,
+     "fill": "#ffffff",
+     "stroke": {
+      "width": 6,
+      "paint": "#1a1a1a",
+      "align": "center"
+     },
+     "offset": {
+      "x": 0,
+      "y": 0
+     },
+     "shadow": null,
+     "opacity": 1,
+     "blend": "normal",
+     "tint": null
+    }
+   ],
+   "gradientBox": "line"
+  },
+  "charset": {
+   "presets": [
+    "ascii"
+   ],
+   "ranges": "",
+   "chars": "",
+   "digits": true,
+   "separators": true,
+   "isoLetters": false,
+   "currencies": "none",
+   "currencyList": "EUR, USD, GBP, TRY",
+   "locales": "bg, cs, da, de, el, en, es, fi, fr, hr, hu, id, it, ja, ko, lt, lv, nl, no, pl, pt, pt-PT, ro, ru, sk, sl, sv, th, tr, uk, vi, zh"
+  },
+  "bake": {
+   "scale": 1,
+   "supersample": 2,
+   "padding": 2,
+   "extrude": 1,
+   "kerning": true,
+   "maxSize": 2048,
+   "pot": true,
+   "multiPage": false,
+   "format": "xml"
+  },
+  "effects": {
+   "bevel": {
+    "enabled": false,
+    "thickness": 2,
+    "angle": 45,
+    "lightColor": "#ffffff",
+    "lightAlpha": 0.7,
+    "shadowColor": "#000000",
+    "shadowAlpha": 0.7
+   },
+   "glow": {
+    "enabled": false,
+    "distance": 8,
+    "strength": 2,
+    "color": "#ffd166",
+    "alpha": 1
+   },
+   "shadow": {
+    "enabled": false,
+    "x": 0,
+    "y": 3,
+    "blur": 2,
+    "color": "#000000",
+    "alpha": 0.5
+   }
+  }
+ },
+ "full": {
+  "name": "title-font",
+  "overrides": [
+   {
+    "id": "style-1",
+    "name": "Para",
+    "chars": "₺€0123456789",
+    "font": "added:1",
+    "layers": null,
+    "scale": 1.2,
+    "offset": {
+     "x": 1,
+     "y": -2
+    },
+    "advance": 3
+   },
+   {
+    "id": "style-2",
+    "chars": "AB",
+    "font": null,
+    "layers": [
+     {
+      "visible": true,
+      "fill": "#ffffff",
+      "stroke": null,
+      "offset": {
+       "x": 0,
+       "y": 0
+      },
+      "shadow": null,
+      "opacity": 1,
+      "blend": "normal",
+      "tint": null
+     }
+    ],
+    "scale": 1,
+    "offset": {
+     "x": 0,
+     "y": 0
+    },
+    "advance": 0
+   }
+  ],
+  "recipe": {
+   "font": {
+    "size": 48,
+    "scaleX": 1.1,
+    "scaleY": 0.9,
+    "letterSpacing": 2,
+    "lineSpacing": 1.2
+   },
+   "layers": [
+    {
+     "visible": true,
+     "fill": null,
+     "stroke": {
+      "width": 10,
+      "paint": "#000000",
+      "align": "outside"
+     },
+     "offset": {
+      "x": 0,
+      "y": 4
+     },
+     "shadow": null,
+     "opacity": 0.5,
+     "blend": "multiply",
+     "tint": null
+    },
+    {
+     "name": "Yüz",
+     "visible": true,
+     "fill": {
+      "angle": 90,
+      "stops": [
+       [
+        0,
+        "#ffffff"
+       ],
+       [
+        1,
+        "#80808080"
+       ]
+      ]
+     },
+     "stroke": {
+      "width": 2,
+      "paint": {
+       "angle": -45,
+       "stops": [
+        [
+         0,
+         "#ff0000"
+        ],
+        [
+         0.5,
+         "#00ff00"
+        ],
+        [
+         1,
+         "#0000ff"
+        ]
+       ]
+      },
+      "align": "inside"
+     },
+     "offset": {
+      "x": 0,
+      "y": 0
+     },
+     "shadow": {
+      "color": "#000000",
+      "alpha": 0.8,
+      "angle": 90,
+      "distance": 6,
+      "blur": 4
+     },
+     "opacity": 1,
+     "blend": "normal",
+     "tint": "#ffcc00"
+    },
+    {
+     "visible": false,
+     "fill": "#ff00ff",
+     "stroke": null,
+     "offset": {
+      "x": -3,
+      "y": 2.5
+     },
+     "shadow": null,
+     "opacity": 1,
+     "blend": "color-dodge",
+     "tint": null
+    }
+   ],
+   "gradientBox": "glyph"
+  },
+  "charset": {
+   "presets": [
+    "ascii",
+    "turkish",
+    "greek"
+   ],
+   "ranges": "U+2190-2193, 0x41",
+   "chars": "★☆",
+   "digits": true,
+   "separators": true,
+   "isoLetters": true,
+   "currencies": "list",
+   "currencyList": "EUR, USD, try, JPY, xx",
+   "locales": "tr, de, fr, ja, ar, nope"
+  },
+  "bake": {
+   "scale": 0.5,
+   "supersample": 4,
+   "padding": 3,
+   "extrude": 2,
+   "kerning": false,
+   "maxSize": 512,
+   "pot": false,
+   "multiPage": true,
+   "format": "text"
+  },
+  "effects": {
+   "bevel": {
+    "enabled": true,
+    "thickness": 2,
+    "angle": 45,
+    "lightColor": "#ffffff",
+    "lightAlpha": 0.7,
+    "shadowColor": "#000000",
+    "shadowAlpha": 0.7
+   },
+   "glow": {
+    "enabled": true,
+    "distance": 6,
+    "strength": 3,
+    "color": "#ffd16680",
+    "alpha": 0.9
+   },
+   "shadow": {
+    "enabled": true,
+    "x": -2,
+    "y": 4,
+    "blur": 3,
+    "color": "#000000",
+    "alpha": 0.6
+   }
+  }
+ }
+}

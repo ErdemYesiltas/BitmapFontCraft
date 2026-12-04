@@ -1,0 +1,36 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+skrifa = { version = "0.47", default-features = false, features = ["std"] }
+harfrust = "0.13"
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+wuff = { version = "0.2.9", default-features = false, features = ["brotli", "z"] }
+png = "0.18"
+sha2 = "0.10"
+base64 = "0.22"
+thiserror = "2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+# Glyph drawing is pixel loops; unoptimised, tests and the dev app crawl.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev.package.bitmapfontcraft-core]
+opt-level = 2

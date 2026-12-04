@@ -1,0 +1,22 @@
+[package]
+name = "bitmapfontcraft-core"
+description = "Bitmap fonts from TTF/OTF/WOFF: layered glyph styling, atlas packing, kerning, BMFont XML and text, and .bfcraft documents. No UI, wasm-safe."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+skrifa = { workspace = true }
+harfrust = { workspace = true }
+tiny-skia = { workspace = true }
+wuff = { workspace = true }
+png = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+thiserror = { workspace = true }
