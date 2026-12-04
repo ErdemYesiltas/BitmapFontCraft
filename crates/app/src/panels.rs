@@ -404,8 +404,12 @@ fn layers(ui: &mut Ui, s: &mut State, settings: &mut BitmapSettings, w: &Words) 
         return;
     }
     let mut step = None;
+    let covers: Vec<Option<String>> = (0..count)
+        .map(|index| (index + 1..count).rev().find(|&above| covers_fill(&layers[above], &layers[index])).map(|above| layer_name(layers, above, w)))
+        .collect();
     for index in (0..count).rev() {
         let name = layer_name(layers, index, w);
+        let covered = covers[index].as_deref();
         let layer = &mut layers[index];
         let mut shown = open == Some(index);
         let mut visible = layer.visible;
@@ -419,7 +423,7 @@ fn layers(ui: &mut Ui, s: &mut State, settings: &mut BitmapSettings, w: &Words) 
                         visible = !visible;
                     }
                 })
-                .show(ui, |ui, _| step = layer_editor(ui, layer, &name, index, count, w));
+                .show(ui, |ui, _| step = layer_editor(ui, layer, &name, index, count, covered, w));
         });
         layer.visible = visible;
         if shown && open != Some(index) {
@@ -451,7 +455,18 @@ fn layers(ui: &mut Ui, s: &mut State, settings: &mut BitmapSettings, w: &Words) 
     s.layer = open;
 }
 
-fn layer_editor(ui: &mut Ui, layer: &mut Layer, name: &str, index: usize, count: usize, w: &Words) -> Option<LayerStep> {
+/// Whether `above` hides all of `below`'s fill: drawn normally, whole, opaque and in the same place.
+fn covers_fill(above: &Layer, below: &Layer) -> bool {
+    let opaque = |hex: &str| Rgba::from_hex(hex).is_some_and(|rgba| rgba.0[3] == 255);
+    let solid = match &above.fill {
+        Some(Paint::Color(hex)) => opaque(hex),
+        Some(Paint::Gradient(gradient)) => gradient.stops.iter().all(|(_, hex)| opaque(hex)),
+        None => false,
+    };
+    above.visible && solid && above.opacity >= 1.0 && above.blend == BlendMode::Normal && above.offset == below.offset && below.fill.is_some()
+}
+
+fn layer_editor(ui: &mut Ui, layer: &mut Layer, name: &str, index: usize, count: usize, covered: Option<&str>, w: &Words) -> Option<LayerStep> {
     let mut step = None;
     Line::new().gap(Gap::Row).show(ui, |ui, _| {
         let room = count < MAX_LAYERS;
@@ -478,8 +493,11 @@ fn layer_editor(ui: &mut Ui, layer: &mut Layer, name: &str, index: usize, count:
         percent(ui, w.opacity.clone(), &mut layer.opacity);
         let blends: Vec<Entry<BlendMode>> = BlendMode::ALL.iter().map(|blend| Entry::new(*blend, blend_name(w, *blend))).collect();
         Field::new(w.blend.clone()).show(ui, |ui, _| {
-            Select::new(w.blend.clone(), Bind::bound(&mut layer.blend), &blends).show(ui);
+            Select::new(w.blend.clone(), Bind::bound(&mut layer.blend), &blends).enabled(index > 0).show(ui);
         });
+        if index == 0 {
+            hint(ui, w.blend_bottom.clone());
+        }
         let mut tinted = layer.tint.is_some();
         check(ui, w.tint.clone(), &mut tinted);
         match (tinted, &mut layer.tint) {
@@ -490,6 +508,9 @@ fn layer_editor(ui: &mut Ui, layer: &mut Layer, name: &str, index: usize, count:
 
         caption(ui, w.fill.clone());
         ui.push_id("fill", |ui| paint(ui, &mut layer.fill, true, w.fill_color.clone(), w));
+        if let Some(above) = covered {
+            Text::new(w.fill_covered.fill(&[("layer", above)])).tone(Tone::Warn).sizing(Sizing::FillWidth).show(ui);
+        }
 
         let mut stroked = layer.stroke.is_some();
         check(ui, w.stroke.clone(), &mut stroked);

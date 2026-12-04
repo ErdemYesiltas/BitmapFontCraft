@@ -250,3 +250,22 @@ fn a_zoomed_page_keeps_crisp_texels_and_averages_when_reduced() {
     assert_eq!(small.size, [1, 1]);
     assert_eq!((small.pixels[0].r(), small.pixels[0].b()), (127, 127));
 }
+
+#[test]
+fn a_layer_says_when_its_blend_or_fill_cannot_show() {
+    let (mut f, state) = app();
+    f.window(Vec2::new(1440.0, 2400.0)).settle();
+    let bottom = "The bottom layer has nothing under it to blend with.";
+    let covered = "This fill is hidden under Face, an opaque layer above it in the same place.";
+    assert!(shows(&f, bottom), "{:?}", texts(&f));
+    click(&mut f, "New layer");
+    assert!(!shows(&f, bottom) && !shows(&f, covered), "{:?}", texts(&f));
+    click(&mut f, "Layer 1");
+    assert_eq!(state.borrow().layer, Some(0));
+    assert!(shows(&f, bottom) && shows(&f, covered), "{:?}", texts(&f));
+    let mut next = state.borrow().doc.snapshot().clone();
+    next.settings.recipe.layers[1].fill = Some(Paint::Color("#ffffff80".into()));
+    state.borrow_mut().change(next);
+    f.settle();
+    assert!(!shows(&f, covered), "{:?}", texts(&f));
+}

@@ -171,3 +171,5 @@
 @plural	{n} kerning pair|{n} kerning pairs	{n} kerning çifti|{n} kerning çifti
 @plural	{n} character not in the font|{n} characters not in the font	{n} karakter fontta yok|{n} karakter fontta yok
 @id	language.name	Türkçe
+	The bottom layer has nothing under it to blend with.	En alttaki katmanın altında karışacak bir şey yok.
+	This fill is hidden under {layer}, an opaque layer above it in the same place.	Bu dolgu, aynı yerde üstünde duran opak {layer} katmanının altında kalıyor.

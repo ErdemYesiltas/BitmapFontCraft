@@ -56,6 +56,8 @@ craft::ui::words! {
         layer_up: "layers.up" = "Move up";
         layer_down: "layers.down" = "Move down";
         layer_visible: "layers.visible" = "Visible";
+        blend_bottom: "layers.blendBottom" = "The bottom layer has nothing under it to blend with.";
+        fill_covered: template "layers.fillCovered" = "This fill is hidden under {layer}, an opaque layer above it in the same place.";
         layer_name: "layers.name" = "Layer name";
         layer_face: "layers.face" = "Face";
         layer_rim: "layers.rim" = "Rim";
