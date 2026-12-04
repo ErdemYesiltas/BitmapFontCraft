@@ -2,6 +2,7 @@ use super::{AppCommand, Purpose, State, export_zip, fire, open_file, save_to, sh
 use bitmapfontcraft_core::settings::{Paint, Preset};
 use craft::behavior::motion::MotionMode;
 use craft::egui::{Key, Modifiers, Vec2};
+use craft::theme::Rgba;
 use craft::ui::testing::Fixture;
 use craft::zip::{Archive, Limits};
 use std::cell::RefCell;
@@ -122,6 +123,20 @@ fn a_colour_well_opens_a_picker_that_edits_the_fill() {
     fire(&mut state.borrow_mut(), AppCommand::Undo);
     f.settle();
     assert_eq!(state.borrow().doc.settings().recipe.layers[0].fill, before);
+}
+
+#[test]
+fn the_hue_strip_holds_its_hue_for_the_area_on_a_white_fill() {
+    let (mut f, state) = app();
+    click(&mut f, "Fill color");
+    let strip = f.by_label("Hue").unwrap();
+    f.click_at(strip.rect.center()).settle();
+    let area = f.by_label("Saturation and brightness").unwrap();
+    f.click_at(area.rect.center()).settle();
+    let fill = state.borrow().doc.settings().recipe.layers[0].fill.clone();
+    let Some(Paint::Color(hex)) = fill else { panic!("{fill:?}") };
+    let [r, g, b, _] = Rgba::from_hex(&hex).unwrap().0;
+    assert!(g > r && b > r, "a cyan from the middle of the strip, not red: {hex}");
 }
 
 #[test]

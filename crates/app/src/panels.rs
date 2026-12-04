@@ -70,14 +70,23 @@ fn color(ui: &mut Ui, label: impl Into<Label>, value: &mut String, alpha: bool) 
     let label = label.into();
     let before = Rgba::from_hex(value).unwrap_or(Rgba::rgb(0, 0, 0));
     let mut rgba = before;
-    let mut picked = PickedColor::rgb(Srgba::from(before));
+    let kept = ui.make_persistent_id(("picked", label.as_str()));
+    let mut picked = ui
+        .data(|data| data.get_temp::<PickedColor>(kept))
+        .filter(|picked| {
+            let kept = Rgba::from(picked.color);
+            if alpha { kept == before } else { kept.0[..3] == before.0[..3] }
+        })
+        .unwrap_or_else(|| PickedColor::rgb(Srgba::from(before)));
+    let shown = picked.color;
     Field::new(label.clone()).show(ui, |ui, _| {
         Line::new().gap(Gap::Row).show(ui, |ui, _| {
             let _ = ColorPopover::new(label.clone(), Bind::bound(&mut picked)).show(ui);
             TextField::hex(label.clone(), Bind::bound(&mut rgba)).alpha(alpha).show(ui);
         });
     });
-    if picked.color != Srgba::from(before) {
+    ui.data_mut(|data| data.insert_temp(kept, picked));
+    if picked.color != shown {
         rgba = Rgba::from(picked.color);
     }
     let hex = if alpha { rgba.to_hex() } else { Rgba::rgb(rgba.0[0], rgba.0[1], rgba.0[2]).to_hex() };
@@ -90,8 +99,16 @@ fn check(ui: &mut Ui, label: impl Into<Label>, value: &mut bool) {
     Checkbox::new(Bind::bound(value)).label(label).show(ui);
 }
 
-fn caption(ui: &mut Ui, label: impl Into<Label>) {
-    Text::new(label).role(TypeRole::SectionCaption).show(ui);
+/// Text a capitals role will show: craft upper-cases without the language's rules, so Turkish and
+/// Azerbaijani get their dotted capital İ here first.
+pub fn dotted_capitals(ui: &Ui, text: &str) -> String {
+    let dotted = Env::of(ui).view().host().is_some_and(|host| matches!(host.language_code().split('-').next(), Some("tr" | "az")));
+    if dotted { text.replace('i', "İ").to_uppercase() } else { text.to_owned() }
+}
+
+pub fn caption(ui: &mut Ui, label: impl Into<Label>) {
+    let text = dotted_capitals(ui, label.into().as_str());
+    Text::new(text).role(TypeRole::SectionCaption).show(ui);
 }
 
 fn hint(ui: &mut Ui, label: impl Into<Label>) {
@@ -393,7 +410,7 @@ fn layers(ui: &mut Ui, s: &mut State, settings: &mut BitmapSettings, w: &Words) 
         let mut shown = open == Some(index);
         let mut visible = layer.visible;
         ui.push_id(("layer", index), |ui| {
-            Section::new(name.clone())
+            Section::new(dotted_capitals(ui, &name))
                 .strength(HeaderStrength::Band)
                 .open(Bind::bound(&mut shown))
                 .controls(|ui, _| {

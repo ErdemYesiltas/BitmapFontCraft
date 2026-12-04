@@ -32,7 +32,7 @@ use craft::ui::runtime::frame::{FrameInput, FrameOutput};
 use craft::ui::shell::app::{AppSpec, ShellApp, run};
 use craft::ui::shell::embed::CloseDecision;
 use craft::ui::shell::{AppShell, Slot, SlotSize};
-use craft::ui::style::{TypeRole, Variant};
+use craft::ui::style::Variant;
 use craft::ui::text::TextField;
 use doc::{Doc, Snapshot};
 use prefs::Prefs;
@@ -458,13 +458,17 @@ fn toolbar(ui: &mut craft::egui::Ui, s: &mut State) {
     let mut sample = String::new();
     let mut samples = vec![Entry::new(String::new(), w.samples.clone())];
     samples.extend(SAMPLES.iter().map(|text| Entry::new((*text).to_owned(), (*text).to_owned())));
+    let mut interface = vec![Entry::new(String::new(), w.system.clone())];
+    interface.extend(s.ui_languages.iter().map(|(code, name)| Entry::new(code.clone(), name.clone())));
     let mut export = false;
     let _ = Bar::new("Tools", BarKind::Options)
         .trailing(|ui, _| {
             if has_font {
                 TextField::new(w.preview_text.clone(), Bind::bound(&mut s.preview_text)).show(ui);
                 Select::new(w.samples.clone(), Bind::bound(&mut sample), &samples).show(ui);
+                Divider::vertical().show(ui);
             }
+            Select::new(w.interface.clone(), Bind::bound(&mut s.ui_language), &interface).show(ui);
         })
         .show(ui, |ui, _| {
             IconButton::command(IconId::new("folder_open"), AppCommand::Open).show(ui);
@@ -527,7 +531,7 @@ fn body(ui: &mut craft::egui::Ui, _cx: &mut BodyCx<'_>, s: &mut State) {
         Some(Ok(generated)) => {
             if let Some((text, Some(page))) = &s.baked.text {
                 Stack::new().fill_width().gap(Gap::Row).show(ui, |ui, _| {
-                    Text::new(w.preview.clone()).role(TypeRole::SectionCaption).show(ui);
+                    panels::caption(ui, w.preview.clone());
                     let image = || color_image(page);
                     Picture::new(w.preview.clone(), hash_key(&(revision, "text", text)), &image)
                         .aspect(ThumbAspect::from_ratio(page.width as f32 / page.height.max(1) as f32))
@@ -557,50 +561,44 @@ fn status_bar(ui: &mut craft::egui::Ui, s: &mut State) {
     let env = Env::of(ui);
     let w = env.words::<Words>();
     let count = |n: usize| (n as u64, env.format().integer(n as u64));
-    let mut interface = vec![Entry::new(String::new(), w.system.clone())];
-    interface.extend(s.ui_languages.iter().map(|(code, name)| Entry::new(code.clone(), name.clone())));
-    let _ = Bar::new("Status", BarKind::Status)
-        .trailing(|ui, _| {
-            Select::new(w.interface.clone(), Bind::bound(&mut s.ui_language), &interface).show(ui);
-        })
-        .show(ui, |ui, _| {
-            if let Some(Ok(generated)) = &s.baked.result {
-                let (n, shown) = count(generated.data.chars.len());
-                Text::new(w.glyphs.text(n, &shown)).show(ui);
+    let _ = Bar::new("Status", BarKind::Status).show(ui, |ui, _| {
+        if let Some(Ok(generated)) = &s.baked.result {
+            let (n, shown) = count(generated.data.chars.len());
+            Text::new(w.glyphs.text(n, &shown)).show(ui);
+            Divider::vertical().show(ui);
+            let (n, shown) = count(generated.pages.len());
+            let size = format!("{}×{}", generated.data.common.scale_w, generated.data.common.scale_h);
+            Text::new(format!("{} · {size}", w.pages.text(n, &shown))).show(ui);
+            Divider::vertical().show(ui);
+            let (n, shown) = count(generated.data.kernings.len());
+            Text::new(w.kerning_pairs.text(n, &shown)).show(ui);
+            Divider::vertical().show(ui);
+            Text::new(w.fill_share.fill(&[("percent", &format!("{:.0}", generated.fill * 100.0))])).show(ui);
+            if !generated.missing.is_empty() {
                 Divider::vertical().show(ui);
-                let (n, shown) = count(generated.pages.len());
-                let size = format!("{}×{}", generated.data.common.scale_w, generated.data.common.scale_h);
-                Text::new(format!("{} · {size}", w.pages.text(n, &shown))).show(ui);
-                Divider::vertical().show(ui);
-                let (n, shown) = count(generated.data.kernings.len());
-                Text::new(w.kerning_pairs.text(n, &shown)).show(ui);
-                Divider::vertical().show(ui);
-                Text::new(w.fill_share.fill(&[("percent", &format!("{:.0}", generated.fill * 100.0))])).show(ui);
-                if !generated.missing.is_empty() {
-                    Divider::vertical().show(ui);
-                    let (n, shown) = count(generated.missing.len());
-                    Text::new(w.missing.text(n, &shown)).tone(Tone::Warn).show(ui);
-                }
-                Divider::vertical().show(ui);
-                Text::new(w.generated_in.fill(&[("ms", &format!("{:.0}", s.baked.ms))])).shade(Shade::Muted).show(ui);
+                let (n, shown) = count(generated.missing.len());
+                Text::new(w.missing.text(n, &shown)).tone(Tone::Warn).show(ui);
             }
-            if s.doc.unsaved() && s.doc.main_font().is_some() {
-                Divider::vertical().show(ui);
-                Text::new(w.unsaved.clone()).tone(Tone::Warn).show(ui);
-            }
-            if let Some(message) = &s.message {
-                Divider::vertical().show(ui);
-                let (text, tone) = match message {
-                    Message::Saved(file) => (w.saved.fill(&[("file", file)]), Tone::Neutral),
-                    Message::Exported(file) => (w.exported.fill(&[("file", file)]), Tone::Neutral),
-                    Message::Large => (w.large_document.as_str().to_owned(), Tone::Warn),
-                    Message::Failed(Failure::Open(file, reason)) => (w.error_open.fill(&[("file", file), ("reason", reason)]), Tone::Bad),
-                    Message::Failed(Failure::Save(reason)) => (w.error_save.fill(&[("reason", reason)]), Tone::Bad),
-                    Message::Failed(Failure::Export(reason)) => (w.error_export.fill(&[("reason", reason)]), Tone::Bad),
-                };
-                Text::new(text).tone(tone).show(ui);
-            }
-        });
+            Divider::vertical().show(ui);
+            Text::new(w.generated_in.fill(&[("ms", &format!("{:.0}", s.baked.ms))])).shade(Shade::Muted).show(ui);
+        }
+        if s.doc.unsaved() && s.doc.main_font().is_some() {
+            Divider::vertical().show(ui);
+            Text::new(w.unsaved.clone()).tone(Tone::Warn).show(ui);
+        }
+        if let Some(message) = &s.message {
+            Divider::vertical().show(ui);
+            let (text, tone) = match message {
+                Message::Saved(file) => (w.saved.fill(&[("file", file)]), Tone::Neutral),
+                Message::Exported(file) => (w.exported.fill(&[("file", file)]), Tone::Neutral),
+                Message::Large => (w.large_document.as_str().to_owned(), Tone::Warn),
+                Message::Failed(Failure::Open(file, reason)) => (w.error_open.fill(&[("file", file), ("reason", reason)]), Tone::Bad),
+                Message::Failed(Failure::Save(reason)) => (w.error_save.fill(&[("reason", reason)]), Tone::Bad),
+                Message::Failed(Failure::Export(reason)) => (w.error_export.fill(&[("reason", reason)]), Tone::Bad),
+            };
+            Text::new(text).tone(tone).show(ui);
+        }
+    });
 }
 
 fn main() {
